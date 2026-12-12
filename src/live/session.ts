@@ -153,10 +153,17 @@ export class LiveSession {
   // Gemini Live won't start generating without a first client message,
   // even when the system instruction says to open immediately.
   triggerGreeting() {
-    // A text clientContent turn is ignored in audio-only sessions on gemini-4-live.
-    // Sending a brief silent audio turn reliably triggers the NPC to open.
-    const silence = new Uint8Array(16000 * 0.2 * 2); // 200 ms, 16 kHz 16-bit mono
-    this.sendAudio(silence);
+    // Send a minimal German text turn to trigger the NPC opening line.
+    // Silent audio causes Gemini to default to English (no language detected).
+    // This turn is never shown in the UI; it just kicks off the first NPC response.
+    this.ws.send(
+      JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text: 'Hallo?' }] }],
+          turnComplete: true,
+        },
+      }),
+    );
   }
 
   sendLanguageReminder(text: string) {
