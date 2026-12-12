@@ -144,6 +144,20 @@ export class LiveSession {
     this.ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
   }
 
+  // Sends a silent empty turn to trigger the NPC's opening line.
+  // Gemini Live won't start generating without a first client message,
+  // even when the system instruction says to open immediately.
+  triggerGreeting() {
+    this.ws.send(
+      JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text: '.' }] }],
+          turnComplete: true,
+        },
+      }),
+    );
+  }
+
   sendLanguageReminder(text: string) {
     this.ws.send(JSON.stringify({ realtimeInput: { text } }));
   }
