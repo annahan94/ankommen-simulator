@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Text } from 'tamagui';
 import { getMissions } from '../../src/data/load';
 import VocabSheet from '../../src/components/VocabSheet';
+import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
 
 const missions = getMissions();
 
@@ -63,7 +64,9 @@ export default function MissionBriefScreen() {
         <View style={s.buttonRow}>
           <Button
             onPress={() => {
-              // step 2.5a: navigate to conversation screen
+              // Warning 10: unlock AudioContext in this synchronous user-gesture handler.
+              sharedPlayer.unlock();
+              router.push(`/conversation/${missionId}`);
             }}
           >
             Start conversation

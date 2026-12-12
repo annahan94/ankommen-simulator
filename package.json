@@ -45,7 +45,8 @@
     "live-speech-smoke": "tsx scripts/live-speech-smoke.ts",
     "test-turn-check": "tsx scripts/test-turn-check.ts",
     "show-prompt": "tsx scripts/show-prompt.ts",
-    "test-brief": "playwright test tests/mission-brief.spec.ts"
+    "test-brief": "playwright test tests/mission-brief.spec.ts",
+    "test-connecting": "playwright test tests/conversation-connecting.spec.ts"
   },
   "private": true
 }
