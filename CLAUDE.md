@@ -37,4 +37,4 @@ This is the coding repo for the ankommen-simulator capstone app. Anna Han (desig
 - Wait for `setupComplete` before sending anything after the Live setup message.
 - A fresh token is required for every connection (tokens are single-use).
 - The SPA rewrite in `vercel.json` must send all non-`/api` paths to the app.
-- Expo's `web.output` must stay `"static"` for the Vercel static export to work.
+- Expo's `web.output` is set to `"single"` (SPA mode). This produces the same `dist/` output Vercel needs and avoids SSR issues that blocked client-side interactivity in dev.
