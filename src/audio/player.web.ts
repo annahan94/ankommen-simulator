@@ -12,6 +12,13 @@ export class AudioPlayer {
     return this.ctx.resume();
   }
 
+  // Reset the scheduling clock so the next queue() call starts from now.
+  // Call before replaying stored audio so it isn't scheduled far in the future
+  // after live NPC audio has advanced nextStartTime.
+  resetTime() {
+    this.nextStartTime = 0;
+  }
+
   // Cancel all queued audio (e.g. learner interrupts NPC mid-speech).
   clear() {
     if (!this.ctx) return;

@@ -244,6 +244,9 @@ export default function ConversationScreen() {
       setPlayingBubbleId(null);
       return;
     }
+    // Reset scheduling clock so replay audio starts from now, not from wherever
+    // live NPC audio left nextStartTime (which could be seconds in the future).
+    sharedPlayer.resetTime();
     for (const chunk of audioBytes) {
       sharedPlayer.queue(chunk); // empty chunks are silently skipped inside queue()
     }
