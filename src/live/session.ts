@@ -116,11 +116,18 @@ export class LiveSession {
     );
   }
 
+  // Sends recorded 16kHz PCM audio as a user turn.
+  // Uses clientContent (not activityStart/activityEnd) because on gemini-4-live
+  // the activityEnd signal does not reliably trigger reply generation.
   sendAudio(bytes: Uint8Array) {
     this.ws.send(
       JSON.stringify({
-        realtimeInput: {
-          mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: bytesToBase64(bytes) }],
+        clientContent: {
+          turns: [{
+            role: 'user',
+            parts: [{ inlineData: { mimeType: 'audio/pcm;rate=16000', data: bytesToBase64(bytes) } }],
+          }],
+          turnComplete: true,
         },
       }),
     );
