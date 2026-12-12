@@ -44,6 +44,7 @@ export type Npc = {
   name: string;
   role: LocalisedText;
   voice: string;
+  persona?: string;
 };
 
 export type Task = {

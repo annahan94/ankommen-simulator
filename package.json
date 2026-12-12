@@ -42,7 +42,8 @@
     "live-smoke": "tsx scripts/live-smoke.ts",
     "test-audio": "tsx scripts/test-audio.ts",
     "live-speech-smoke": "tsx scripts/live-speech-smoke.ts",
-    "test-turn-check": "tsx scripts/test-turn-check.ts"
+    "test-turn-check": "tsx scripts/test-turn-check.ts",
+    "show-prompt": "tsx scripts/show-prompt.ts"
   },
   "private": true
 }

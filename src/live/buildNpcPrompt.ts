@@ -1,0 +1,89 @@
+import type { Npc, AppSettings } from '../data/types';
+import { getMissions, getNpcs, getLocations, getCities, getTurnsForMission } from '../data/load';
+import * as fs from 'fs';
+import * as path from 'path';
+
+export const CHALLENGE_PROBABILITY = 0.7;
+
+type BuiltPrompt = {
+  systemInstruction: string;
+  languageReminder: string;
+  npc: Npc;
+};
+
+function buildExampleFlow(missionId: string): string {
+  const turns = getTurnsForMission(missionId);
+  return turns.map(t => {
+    let npcLine = `Du: ${t.npcSaysExample}`;
+    if (t.condition) npcLine += ` (Hinweis, auf Englisch: ${t.condition})`;
+    return `${npcLine}\nGast: ${t.learnerMightSayExample}`;
+  }).join('\n');
+}
+
+export function buildNpcPrompt(
+  missionId: string,
+  rng: () => number = Math.random,
+  settings?: AppSettings,
+): BuiltPrompt {
+  const missions = getMissions();
+  const mission = missions.find(m => m.id === missionId);
+  if (!mission) throw new Error(`Mission not found: ${missionId}`);
+
+  const locations = getLocations();
+  const location = locations.find(l => l.id === mission.locationId);
+  if (!location) throw new Error(`Location not found: ${mission.locationId}`);
+
+  const cities = getCities();
+  const cityId = settings?.cityId ?? 'berlin';
+  const city = cities.find(c => c.id === cityId);
+  if (!city) throw new Error(`City not found: ${cityId}`);
+
+  const allNpcs = getNpcs();
+  const locationNpcs = allNpcs.filter(n => n.locationId === mission.locationId);
+  if (locationNpcs.length === 0) throw new Error(`No NPCs for location: ${mission.locationId}`);
+
+  const npc = locationNpcs[Math.floor(rng() * locationNpcs.length)];
+
+  const drawChallenge = mission.challenges.length > 0 && rng() < CHALLENGE_PROBABILITY;
+  let challengeLine: string;
+  if (drawChallenge) {
+    const challenge = mission.challenges[Math.floor(rng() * mission.challenges.length)];
+    challengeLine = `An einer passenden Stelle in diesem Gespräch baust du genau eine Komplikation ein (Beschreibung auf Englisch): ${challenge}. Sie darf das Anliegen deines Gegenübers nicht unmöglich machen. Biete eine vernünftige Alternative an.`;
+  } else {
+    challengeLine = `In diesem Gespräch gibt es keine Komplikation. Erfinde keine.`;
+  }
+
+  const templatePath = path.join(__dirname, '..', 'prompts', 'npc.de.txt');
+  const raw = fs.readFileSync(templatePath, 'utf-8');
+  const separatorIdx = raw.lastIndexOf('\n---\n');
+  const templateText = separatorIdx >= 0 ? raw.slice(0, separatorIdx) : raw;
+  const languageReminder = separatorIdx >= 0 ? raw.slice(separatorIdx + 5).trim() : '';
+
+  const cityName = city.name.de ?? city.name.en ?? cityId;
+  const tasksLearning = mission.tasks.map(t => t.text.de ?? t.text.en ?? '').join('; ');
+  const regionalisms = mission.regionalisms.join(', ');
+
+  const replacements: Record<string, string> = {
+    npc_name: npc.name,
+    npc_role_learning: npc.role.de ?? npc.role.en ?? '',
+    location_phrase: location.placePhrase ?? '',
+    city: cityName,
+    persona: npc.persona ?? npc.role.en ?? '',
+    du_or_Sie: location.register,
+    regionalisms,
+    opening_line: mission.openingLine,
+    example_flow: buildExampleFlow(missionId),
+    tasks_learning: tasksLearning,
+    challenge_line: challengeLine,
+  };
+
+  let prompt = templateText.replace('{level_line}\n', '');
+  for (const [key, value] of Object.entries(replacements)) {
+    prompt = prompt.replaceAll(`{${key}}`, value);
+  }
+
+  const unfilled = prompt.match(/\{[a-z_]+\}/);
+  if (unfilled) throw new Error(`Unfilled placeholder in NPC prompt: ${unfilled[0]}`);
+
+  return { systemInstruction: prompt, languageReminder, npc };
+}

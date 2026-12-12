@@ -1,4 +1,4 @@
-import type { City, Location, Npc, Mission, Task, VocabItem } from './types';
+import type { City, Location, Npc, Mission, Task, VocabItem, CatalogueTurnRow } from './types';
 import cities from './cities.json';
 import locations from './locations.json';
 import npcs from './npcs.json';
@@ -20,6 +20,12 @@ export function getLocations(): Location[] {
 
 export function getNpcs(): Npc[] {
   return npcs as Npc[];
+}
+
+export function getTurnsForMission(missionId: string): CatalogueTurnRow[] {
+  return allTurns
+    .filter(t => t.missionId === missionId)
+    .sort((a, b) => a.turn - b.turn) as CatalogueTurnRow[];
 }
 
 export function getMissions(): Mission[] {
