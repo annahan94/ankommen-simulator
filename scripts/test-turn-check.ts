@@ -98,9 +98,14 @@ const FIXTURES: Fixture[] = [
   },
 ];
 
+const FIXTURE_PAUSE_MS = 6000; // ~10 req/min, comfortably under the 15 RPM free-tier limit
+const RUN_PAUSE_MS = 60000;
+
 async function runOnce(runNumber: number): Promise<boolean> {
   let allPassed = true;
-  for (const fixture of FIXTURES) {
+  for (let i = 0; i < FIXTURES.length; i++) {
+    if (i > 0) await new Promise(r => setTimeout(r, FIXTURE_PAUSE_MS));
+    const fixture = FIXTURES[i];
     try {
       const result = await callTurnCheck(fixture.transcript);
       const { ok, reason } = fixture.assert(result);
@@ -123,6 +128,10 @@ async function main() {
   const RUNS = 3;
   let passed = 0;
   for (let i = 1; i <= RUNS; i++) {
+    if (i > 1) {
+      console.log(`  (pausing ${RUN_PAUSE_MS / 1000}s between runs)\n`);
+      await new Promise(r => setTimeout(r, RUN_PAUSE_MS));
+    }
     console.log(`Run ${i}/${RUNS}:`);
     const ok = await runOnce(i);
     if (ok) {

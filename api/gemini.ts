@@ -45,7 +45,10 @@ async function callFlash(apiKey: string, prompt: string, schema: object): Promis
     return { ok: false, status: 502 };
   }
 
-  if (!res.ok) return { ok: false, status: res.status };
+  if (!res.ok) {
+    console.error(`Gemini Flash returned ${res.status}`);
+    return { ok: false, status: res.status };
+  }
 
   const json = await res.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> };
   const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
