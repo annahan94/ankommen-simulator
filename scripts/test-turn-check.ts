@@ -98,8 +98,8 @@ const FIXTURES: Fixture[] = [
   },
 ];
 
-const FIXTURE_PAUSE_MS = 6000; // ~10 req/min, comfortably under the 15 RPM free-tier limit
-const RUN_PAUSE_MS = 60000;
+const FIXTURE_PAUSE_MS = 20000; // ~3 req/min, well under any free-tier limit
+const RUN_PAUSE_MS = 90000;
 
 async function runOnce(runNumber: number): Promise<boolean> {
   let allPassed = true;
