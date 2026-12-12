@@ -53,7 +53,10 @@ async function callFlash(apiKey: string, prompt: string, schema: object): Promis
   const json = await res.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> };
   const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
   const finishReason = json.candidates?.[0]?.finishReason;
-  if (!text || finishReason === 'OTHER') return { ok: false, status: 429 };
+  if (!text || finishReason === 'OTHER') {
+    console.log(`Gemini refused: text=${!!text} finishReason=${finishReason}`);
+    return { ok: false, status: 429 };
+  }
 
   try {
     return { ok: true, data: JSON.parse(text), status: 200 };
