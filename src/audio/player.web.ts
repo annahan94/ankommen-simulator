@@ -1,0 +1,31 @@
+// 24 kHz 16-bit mono PCM player via the Web Audio API (browser only).
+
+export class AudioPlayer {
+  private ctx: AudioContext | null = null;
+  private nextStartTime = 0;
+
+  // Call once from a user-gesture handler to unlock autoplay.
+  unlock() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext({ sampleRate: 24000 });
+    }
+    return this.ctx.resume();
+  }
+
+  queue(pcmBytes: Uint8Array) {
+    if (!this.ctx) return;
+    const int16 = new Int16Array(pcmBytes.buffer, pcmBytes.byteOffset, pcmBytes.byteLength / 2);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) {
+      float32[i] = int16[i] / 32768;
+    }
+    const buffer = this.ctx.createBuffer(1, float32.length, 24000);
+    buffer.copyToChannel(float32, 0);
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.ctx.destination);
+    const startAt = Math.max(this.ctx.currentTime, this.nextStartTime);
+    source.start(startAt);
+    this.nextStartTime = startAt + buffer.duration;
+  }
+}

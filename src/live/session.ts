@@ -1,0 +1,134 @@
+// Browser WebSocket session for Gemini Live (web only — uses globalThis.WebSocket).
+
+export const LIVE_MODEL = 'gemini-4-live';
+
+export interface LiveSessionConfig {
+  systemInstruction: string;
+  voiceName: string;
+}
+
+export interface LiveSessionCallbacks {
+  onSetupComplete(): void;
+  onTranscript(text: string): void;
+  onAudioChunk(bytes: Uint8Array): void;
+  onClose(): void;
+  onError(err: Error): void;
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let str = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    str += String.fromCharCode(...bytes.subarray(i, Math.min(i + 8192, bytes.length)));
+  }
+  return btoa(str);
+}
+
+export class LiveSession {
+  private ws: WebSocket;
+
+  constructor(tokenName: string, config: LiveSessionConfig, callbacks: LiveSessionCallbacks) {
+    // Constrained endpoint for ephemeral tokens; token goes as access_token (not key).
+    const url =
+      `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta` +
+      `.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokenName)}`;
+    this.ws = new WebSocket(url);
+
+    this.ws.onopen = () => {
+      this.ws.send(
+        JSON.stringify({
+          setup: {
+            model: `models/${LIVE_MODEL}`,
+            systemInstruction: { parts: [{ text: config.systemInstruction }] },
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: config.voiceName } },
+              },
+            },
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
+          },
+        }),
+      );
+    };
+
+    this.ws.onmessage = (event: MessageEvent<string>) => {
+      let msg: Record<string, unknown>;
+      try {
+        msg = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+
+      if (msg.setupComplete) {
+        callbacks.onSetupComplete();
+      }
+
+      const sc = msg.serverContent as Record<string, unknown> | undefined;
+      if (!sc) return;
+
+      const parts = (
+        ((sc.modelTurn as Record<string, unknown> | undefined)?.parts ?? []) as Array<
+          Record<string, unknown>
+        >
+      );
+      for (const part of parts) {
+        const inlineData = part.inlineData as { data?: string } | undefined;
+        if (inlineData?.data) {
+          callbacks.onAudioChunk(base64ToBytes(inlineData.data));
+        }
+      }
+
+      const text = (sc.outputTranscription as { text?: string } | undefined)?.text;
+      if (text) callbacks.onTranscript(text);
+    };
+
+    this.ws.onerror = () => callbacks.onError(new Error('WebSocket error'));
+    this.ws.onclose = () => callbacks.onClose();
+  }
+
+  sendText(text: string) {
+    this.ws.send(
+      JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text }] }],
+          turnComplete: true,
+        },
+      }),
+    );
+  }
+
+  sendAudio(bytes: Uint8Array) {
+    this.ws.send(
+      JSON.stringify({
+        realtimeInput: {
+          mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: bytesToBase64(bytes) }],
+        },
+      }),
+    );
+  }
+
+  activityStart() {
+    this.ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+  }
+
+  activityEnd() {
+    this.ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+  }
+
+  sendLanguageReminder(text: string) {
+    this.ws.send(JSON.stringify({ realtimeInput: { text } }));
+  }
+
+  close() {
+    this.ws.close();
+  }
+}

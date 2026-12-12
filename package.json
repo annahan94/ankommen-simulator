@@ -25,10 +25,12 @@
     "tamagui": "^3.3.3"
   },
   "devDependencies": {
+    "@google/genai": "^3.9.0",
     "@types/react": "~19.3.0",
     "@vercel/node": "^40.0.0",
     "tsx": "^4.23.15",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "ws": "^8.23.2"
   },
   "scripts": {
     "start": "expo start",
@@ -36,7 +38,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "check-data": "tsx scripts/check-data.ts",
-    "test-load": "tsx scripts/test-load.ts"
+    "test-load": "tsx scripts/test-load.ts",
+    "live-smoke": "tsx scripts/live-smoke.ts"
   },
   "private": true
 }
