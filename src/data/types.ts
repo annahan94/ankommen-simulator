@@ -80,6 +80,20 @@ export type TurnCheckResult = {
   npcLanguageOk: boolean;
 };
 
+export type DebriefTip = {
+  youSaid: string;
+  suggestion: string;
+  why: string;
+  recastByNpc: boolean;
+};
+
+export type DebriefResult = {
+  tips: DebriefTip[];
+  compliment: { youSaid: string; why: string };
+  challenge: string | null;
+  wordsPractised: Array<{ learning: string; translation: string }>;
+};
+
 // --- Raw catalogue JSON shapes (one per catalogue tab) ---
 
 export type CatalogueCityRow = {
