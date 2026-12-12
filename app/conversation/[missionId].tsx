@@ -17,6 +17,7 @@ type Bubble = {
   id: string;
   speaker: 'npc' | 'learner';
   text: string;
+  audioBytes?: Uint8Array[]; // NPC bubbles only
 };
 
 const missions = getMissions();
@@ -31,6 +32,7 @@ export default function ConversationScreen() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [pendingNpcText, setPendingNpcText] = useState('');
   const [isNpcPlaying, setIsNpcPlaying] = useState(false);
+  const [playingBubbleId, setPlayingBubbleId] = useState<string | null>(null);
   const [learnerTranscript, setLearnerTranscript] = useState('');
   const [speakPhase, setSpeakPhase] = useState<SpeakPhase>('idle');
 
@@ -146,15 +148,18 @@ export default function ConversationScreen() {
             onTurnComplete() {
               if (cancelled && !handedOff) return;
               const finalText = pendingNpcTextRef.current;
+              const audioBytes = [...npcAudioBytesRef.current]; // snapshot for this bubble
               pendingNpcTextRef.current = '';
+              npcAudioBytesRef.current = []; // reset accumulator for next turn
               setPendingNpcText('');
               if (finalText.trim()) {
                 setBubbles(prev => [
                   ...prev,
-                  { id: `n-${Date.now()}`, speaker: 'npc', text: finalText.trim() },
+                  { id: `n-${Date.now()}`, speaker: 'npc', text: finalText.trim(), audioBytes },
                 ]);
               }
               setIsNpcPlaying(false);
+              setPlayingBubbleId(null);
             },
             onClose() {},
             onError() {
@@ -194,18 +199,26 @@ export default function ConversationScreen() {
     };
   }, []);
 
+  const stopNpcAudio = useCallback(() => {
+    sharedPlayer.clear();
+    if (replayTimeoutRef.current) {
+      clearTimeout(replayTimeoutRef.current);
+      replayTimeoutRef.current = null;
+    }
+    setIsNpcPlaying(false);
+    setPlayingBubbleId(null);
+  }, []);
+
   const handleSpeak = useCallback(() => {
     void sharedPlayer.unlock(); // unlock AudioContext on first user gesture
     if (speakPhase === 'idle') {
       if (isNpcPlaying) {
-        sharedPlayer.clear();
-        setIsNpcPlaying(false);
-        return;
+        // Interrupt NPC audio and immediately start recording
+        stopNpcAudio();
       }
       learnerTranscriptRef.current = '';
       learnerFinalizedRef.current = true;
       setLearnerTranscript('');
-      npcAudioBytesRef.current = [];
       const mic = new MicRecorder();
       micRef.current = mic;
       mic.start().then(() => setSpeakPhase('recording')).catch(() => {});
@@ -217,18 +230,22 @@ export default function ConversationScreen() {
         sessionRef.current.sendAudio(bytes);
       }
     }
-  }, [speakPhase, isNpcPlaying]);
+  }, [speakPhase, isNpcPlaying, stopNpcAudio]);
 
-  const replayNpcAudio = useCallback(() => {
-    void sharedPlayer.unlock(); // unlock AudioContext if not yet done
-    if (isNpcPlaying || npcAudioBytesRef.current.length === 0) return;
-    for (const chunk of npcAudioBytesRef.current) {
+  const replayBubble = useCallback((bubbleId: string, audioBytes: Uint8Array[]) => {
+    void sharedPlayer.unlock();
+    if (isNpcPlaying || audioBytes.length === 0) return;
+    for (const chunk of audioBytes) {
       sharedPlayer.queue(chunk);
     }
     setIsNpcPlaying(true);
-    const totalBytes = npcAudioBytesRef.current.reduce((n, c) => n + c.length, 0);
+    setPlayingBubbleId(bubbleId);
+    const totalBytes = audioBytes.reduce((n, c) => n + c.length, 0);
     const durationMs = Math.max(500, (totalBytes / 2 / 24000) * 1000);
-    replayTimeoutRef.current = setTimeout(() => setIsNpcPlaying(false), durationMs);
+    replayTimeoutRef.current = setTimeout(() => {
+      setIsNpcPlaying(false);
+      setPlayingBubbleId(null);
+    }, durationMs);
   }, [isNpcPlaying]);
 
   if (!mission || !location) {
@@ -297,6 +314,7 @@ export default function ConversationScreen() {
                 setPendingNpcText('');
                 setLearnerTranscript('');
                 setIsNpcPlaying(false);
+                setPlayingBubbleId(null);
                 setSpeakPhase('idle');
                 setPhase('connecting');
               }}
@@ -319,7 +337,6 @@ export default function ConversationScreen() {
       ? [{ id: 'npc-pending', speaker: 'npc' as const, text: pendingNpcText }]
       : []),
   ];
-  const lastNpcBubble = [...allBubbles].reverse().find(b => b.speaker === 'npc');
 
   const speakLabel = speakPhase === 'recording' ? '■ Send' : 'Speak';
 
@@ -341,21 +358,30 @@ export default function ConversationScreen() {
       <ScrollView style={s.flex} contentContainerStyle={s.bubbleList}>
         {allBubbles.map(b => {
           const isNpc = b.speaker === 'npc';
-          const isLastNpc = isNpc && b.id === lastNpcBubble?.id;
           if (isNpc) {
+            // This bubble is currently playing if it matches playingBubbleId (replay),
+            // or if isNpcPlaying and no replay is tracked (live Gemini audio on pending bubble)
+            const isThisPlaying =
+              isNpcPlaying &&
+              (b.id === playingBubbleId || (playingBubbleId === null && b.id === 'npc-pending'));
+            const hasAudio = !!(b.audioBytes && b.audioBytes.length > 0);
             return (
               <View key={b.id} style={s.npcBubbleRow}>
                 <View style={s.npcBubble}>
                   <Text style={s.bubbleText}>{b.text}</Text>
                 </View>
                 <TouchableOpacity
-                  onPress={isLastNpc ? replayNpcAudio : undefined}
+                  onPress={
+                    isThisPlaying
+                      ? stopNpcAudio
+                      : hasAudio
+                      ? () => replayBubble(b.id, b.audioBytes!)
+                      : undefined
+                  }
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   style={s.speakerBtn}
                 >
-                  <Text style={s.speakerIcon}>
-                    {isLastNpc && isNpcPlaying ? '⏸' : '▶'}
-                  </Text>
+                  <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
                 </TouchableOpacity>
               </View>
             );
