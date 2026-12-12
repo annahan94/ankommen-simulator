@@ -56,7 +56,6 @@ export default function MissionBriefScreen() {
           <Button
             variant="outlined"
             onPress={() => setVocabOpen(true)}
-            accessibilityLabel="Vocabulary list"
           >
             Vocabulary list ›
           </Button>
@@ -66,7 +65,6 @@ export default function MissionBriefScreen() {
             onPress={() => {
               // step 2.5a: navigate to conversation screen
             }}
-            accessibilityLabel="Start conversation"
           >
             Start conversation
           </Button>
