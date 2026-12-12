@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 
-const TOKEN_URL = 'https://ankommen-simulator-anna-8daa.vercel.app/api/live-token';
+const TOKEN_URL = process.env.SMOKE_TOKEN_URL ?? 'https://ankommen-simulator-anna-8daa.vercel.app/api/live-token';
 const LIVE_MODEL = 'gemini-4-live';
 
 async function main() {
