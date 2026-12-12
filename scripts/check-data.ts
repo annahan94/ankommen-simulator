@@ -12,7 +12,7 @@ import spatiTurns from '../src/data/spati-turns.json';
 // in Verified facts; they are known Gemini Live voices from Google's voice catalogue)
 const GEMINI_VOICES = new Set([
   'Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck',
-  'Zephyr', 'Iapetus', 'Orus', 'Leda',
+  'Zephyr', 'Iapetus', 'Orus', 'Leda', 'Bodi',
   'Achird', 'Algenib', 'Algieba', 'Alnilam', 'Autonoe', 'Callirrhoe',
   'Despina', 'Enceladus', 'Erinome', 'Gacrux', 'Laomedeia',
   'Pulcherrima', 'Schedar', 'Sulafat', 'Umbriel', 'Vindemiatrix', 'Zubenelgenubi',

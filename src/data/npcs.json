@@ -4,7 +4,7 @@
     "locationId": "cafe",
     "name": "Antoine",
     "role": { "de": "der Barista", "en": "Barista" },
-    "voice": "Iapetus"
+    "voice": "Bodi"
   },
   {
     "id": "cafe-laura",
@@ -25,7 +25,7 @@
     "locationId": "bakery",
     "name": "Kim",
     "role": { "de": "die Verkäuferin", "en": "Bakery assistant" },
-    "voice": "Zephyr"
+    "voice": "Leda"
   },
   {
     "id": "spati-paul",

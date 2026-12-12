@@ -9,7 +9,7 @@ const orderCoffee = missions.find(m => m.id === 'cafe-order-coffee');
 assert.ok(orderCoffee, 'cafe-order-coffee mission not found');
 assert.strictEqual(
   orderCoffee.openingLine,
-  "Hallo! Was darf's sein?",
+  "Morgen, was darf's sein?",
   'openingLine should be turn 1 npcSaysExample',
 );
 

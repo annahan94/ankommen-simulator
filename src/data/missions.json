@@ -2,35 +2,35 @@
   {
     "id": "cafe-order-coffee",
     "locationId": "cafe",
-    "title": { "en": "Order a coffee", "de": "Einen Kaffee bestellen" },
+    "title": { "en": "Order coffee", "de": "Kaffee bestellen" },
     "emoji": "☕",
     "tasks": [
-      { "en": "Order a hot drink", "de": "Ein Heißgetränk bestellen" },
-      { "en": "Ask what sizes they have", "de": "Nach den Größen fragen" },
-      { "en": "Ask what milk they have", "de": "Nach der Milch fragen" }
+      { "en": "Order a coffee to have here", "de": "Einen Kaffee für hier bestellen" },
+      { "en": "Ask what sizes there are for your drink", "de": "Fragen, welche Größen es für das Getränk gibt" },
+      { "en": "Ask which milks they have", "de": "Fragen, welche Milchsorten es gibt" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "cafe-own-cup",
     "locationId": "cafe",
-    "title": { "en": "Bring your own cup", "de": "Deinen eigenen Becher mitbringen" },
+    "title": { "en": "Order a drink in your own cup", "de": "Getränk im eigenen Becher bestellen" },
     "emoji": "♻️",
     "tasks": [
-      { "en": "Order a takeaway drink", "de": "Ein Getränk zum Mitnehmen bestellen" },
-      { "en": "Ask if you can get it iced", "de": "Fragen, ob du es auf Eis bekommst" },
-      { "en": "Ask them to put it in your cup", "de": "Bitten, es in deinen Becher zu machen" }
+      { "en": "Order a coffee to take away", "de": "Einen Kaffee zum Mitnehmen bestellen" },
+      { "en": "Ask if your drink can be made iced", "de": "Fragen, ob es das Getränk auch auf Eis gibt" },
+      { "en": "Ask them to use your own cup", "de": "Darum bitten, den eigenen Becher zu benutzen" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "cafe-laptops",
     "locationId": "cafe",
-    "title": { "en": "Work on your laptop", "de": "Mit dem Laptop arbeiten" },
+    "title": { "en": "Ask if laptops are allowed", "de": "Fragen, ob Laptops erlaubt sind" },
     "emoji": "💻",
     "tasks": [
-      { "en": "Order a coffee", "de": "Einen Kaffee bestellen" },
-      { "en": "Ask if you can work on your laptop", "de": "Fragen, ob du mit dem Laptop arbeiten kannst" },
+      { "en": "Order a drink", "de": "Ein Getränk bestellen" },
+      { "en": "Ask if you can work on your laptop here", "de": "Fragen, ob man hier am Laptop arbeiten darf" },
       { "en": "Ask for the Wi-Fi password", "de": "Nach dem WLAN-Passwort fragen" }
     ],
     "status": "Approved by Anna 11 Dec"
@@ -38,108 +38,107 @@
   {
     "id": "cafe-toilet",
     "locationId": "cafe",
-    "title": { "en": "Use the toilet", "de": "Die Toilette benutzen" },
+    "title": { "en": "Ask for the toilet", "de": "Nach der Toilette fragen" },
     "emoji": "🚻",
     "tasks": [
-      { "en": "Ask if there is a toilet", "de": "Fragen, ob es eine Toilette gibt" },
-      { "en": "Order something", "de": "Etwas bestellen" },
-      { "en": "Find out where the toilet is", "de": "Herausfinden, wo die Toilette ist" }
+      { "en": "Ask if there's a toilet you can use", "de": "Fragen, ob man die Toilette benutzen darf" },
+      { "en": "Order something small", "de": "Etwas Kleines bestellen" },
+      { "en": "Repeat the directions back", "de": "Die Wegbeschreibung wiederholen" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "cafe-small-talk",
     "locationId": "cafe",
-    "title": { "en": "Make small talk", "de": "Smalltalk machen" },
+    "title": { "en": "Small talk", "de": "Smalltalk" },
     "emoji": "💬",
     "tasks": [
-      { "en": "Order a coffee", "de": "Einen Kaffee bestellen" },
-      { "en": "Chat about the neighbourhood", "de": "Über den Kiez reden" },
-      { "en": "Ask if they have worked here long", "de": "Fragen, ob sie schon lange hier arbeiten" }
+      { "en": "Order a drink", "de": "Ein Getränk bestellen" },
+      { "en": "Answer the barista's questions", "de": "Auf die Fragen des Baristas antworten" },
+      { "en": "Ask the barista a question back", "de": "Dem Barista eine Gegenfrage stellen" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "bakery-schrippe",
     "locationId": "bakery",
-    "title": { "en": "Buy bread rolls", "de": "Schrippen kaufen" },
-    "emoji": "🥖",
+    "title": { "en": "Order your Schrippe", "de": "Schrippen bestellen" },
+    "emoji": "🥐",
     "tasks": [
-      { "en": "Ask what rolls they have", "de": "Fragen, welche Schrippen sie haben" },
-      { "en": "Order four rolls", "de": "Vier Schrippen bestellen" },
-      { "en": "Also order a filled roll", "de": "Auch eine belegte Schrippe bestellen" }
+      { "en": "Ask what kind of rolls (Schrippen) they have today", "de": "Fragen, welche Schrippen es heute gibt" },
+      { "en": "Buy rolls, using the Berlin word", "de": "Brötchen kaufen, mit dem Berliner Wort" },
+      { "en": "Add a sandwich to your order", "de": "Ein belegtes Brötchen dazubestellen" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "bakery-name-pastry",
     "locationId": "bakery",
-    "title": { "en": "Name the pastry", "de": "Das Gebäck benennen" },
-    "emoji": "🥐",
+    "title": { "en": "Name that pastry", "de": "Wie heißt das Gebäck?" },
+    "emoji": "🍞",
     "tasks": [
-      { "en": "Point at a pastry", "de": "Auf ein Gebäck zeigen" },
-      { "en": "Ask what it is called", "de": "Fragen, wie es heißt" },
-      { "en": "Order two of them", "de": "Zwei davon bestellen" }
+      { "en": "Order a pastry without knowing its name", "de": "Ein Gebäck bestellen, ohne den Namen zu kennen" },
+      { "en": "Repeat its name once you hear it", "de": "Den Namen wiederholen, wenn man ihn hört" },
+      { "en": "Say how many you want", "de": "Sagen, wie viele man möchte" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "bakery-which-loaf",
     "locationId": "bakery",
-    "title": { "en": "Buy a loaf", "de": "Ein Brot kaufen" },
-    "emoji": "🍞",
+    "title": { "en": "Which loaf is which?", "de": "Welches Brot ist welches?" },
+    "emoji": "🫓",
     "tasks": [
-      { "en": "Ask what kind of bread it is", "de": "Fragen, was für ein Brot das ist" },
+      { "en": "Ask what kind of bread one of the loaves is", "de": "Fragen, was für ein Brot eins der Brote ist" },
       { "en": "Order a loaf", "de": "Ein Brot bestellen" },
-      { "en": "Ask to have it sliced", "de": "Bitten, es zu schneiden" }
+      { "en": "Ask for it to be sliced", "de": "Darum bitten, es zu schneiden" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "bakery-small-talk",
     "locationId": "bakery",
-    "title": { "en": "Make small talk", "de": "Smalltalk machen" },
+    "title": { "en": "Small talk", "de": "Smalltalk" },
     "emoji": "💬",
     "tasks": [
-      { "en": "Order some rolls", "de": "Schrippen bestellen" },
-      { "en": "Comment on the weather", "de": "Das Wetter kommentieren" },
-      { "en": "Ask if they bake everything themselves", "de": "Fragen, ob sie alles selbst backen" }
+      { "en": "Buy two rolls", "de": "Zwei Schrippen kaufen" },
+      { "en": "Reply to the small talk", "de": "Auf den Smalltalk antworten" },
+      { "en": "Ask the assistant a question back", "de": "Eine Gegenfrage stellen" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "spati-quick-stop",
     "locationId": "spati",
-    "title": { "en": "Quick stop", "de": "Kurz reingehen" },
-    "emoji": "⚡",
+    "title": { "en": "Quick stop", "de": "Kurz rein" },
+    "emoji": "🏪",
     "tasks": [
-      { "en": "Order a Mate", "de": "Eine Mate bestellen" },
-      { "en": "Ask if they have peanuts", "de": "Fragen, ob sie Erdnüsse haben" },
-      { "en": "Say you don't need a bag", "de": "Sagen, dass du keine Tüte brauchst" }
+      { "en": "Buy a bottle of Mate", "de": "Eine Mate kaufen" },
+      { "en": "Ask if they have peanuts", "de": "Fragen, ob es Erdnüsse gibt" },
+      { "en": "Say whether you need a bag", "de": "Sagen, ob man eine Tüte braucht" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "spati-track-it-down",
     "locationId": "spati",
-    "title": { "en": "Track it down", "de": "Etwas auftreiben" },
+    "title": { "en": "Track it down", "de": "Gibt's das hier?" },
     "emoji": "🔍",
     "tasks": [
-      { "en": "Ask if they have batteries", "de": "Fragen, ob sie Batterien haben" },
-      { "en": "Specify the type (AA)", "de": "Den Typ angeben (AA)" },
-      { "en": "Pay", "de": "Bezahlen" }
+      { "en": "Ask if they sell batteries", "de": "Fragen, ob es Batterien gibt" },
+      { "en": "Say which size you need", "de": "Sagen, welche Größe man braucht" }
     ],
     "status": "Approved by Anna 11 Dec"
   },
   {
     "id": "spati-small-talk",
     "locationId": "spati",
-    "title": { "en": "Make small talk", "de": "Smalltalk machen" },
+    "title": { "en": "Small talk", "de": "Smalltalk" },
     "emoji": "💬",
     "tasks": [
       { "en": "Ask for a beer recommendation", "de": "Nach einer Bierempfehlung fragen" },
-      { "en": "Chat about the evening", "de": "Über den Abend reden" },
-      { "en": "Ask how late they are open", "de": "Fragen, bis wann sie offen haben" }
+      { "en": "Reply to the small talk", "de": "Auf den Smalltalk antworten" },
+      { "en": "Ask the cashier a question back", "de": "Eine Gegenfrage stellen" }
     ],
     "status": "Approved by Anna 11 Dec"
   }
