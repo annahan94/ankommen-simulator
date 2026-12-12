@@ -39,7 +39,8 @@
     "web": "expo start --web",
     "check-data": "tsx scripts/check-data.ts",
     "test-load": "tsx scripts/test-load.ts",
-    "live-smoke": "tsx scripts/live-smoke.ts"
+    "live-smoke": "tsx scripts/live-smoke.ts",
+    "test-audio": "tsx scripts/test-audio.ts"
   },
   "private": true
 }

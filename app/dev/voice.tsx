@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AudioPlayer } from '../../src/audio/player.web';
 import { LiveSession } from '../../src/live/session';
+import { MicRecorder } from '../../src/audio/recorder.web';
 
 const TOKEN_URL = '/api/live-token';
 const SYSTEM_INSTRUCTION =
@@ -12,8 +13,34 @@ export default function VoiceTestScreen() {
   const [status, setStatus] = useState('Ready');
   const [transcript, setTranscript] = useState('');
   const [chunks, setChunks] = useState(0);
+  const [recording, setRecording] = useState(false);
   const sessionRef = useRef<LiveSession | null>(null);
   const playerRef = useRef<AudioPlayer | null>(null);
+  const recorderRef = useRef<MicRecorder | null>(null);
+
+  async function handleSpeak() {
+    if (!recorderRef.current) recorderRef.current = new MicRecorder();
+
+    if (!recording) {
+      try {
+        await recorderRef.current.start();
+        setRecording(true);
+        setStatus('Recording…');
+      } catch (err: unknown) {
+        setStatus(`Mic error: ${(err as Error).message}`);
+      }
+    } else {
+      const pcmBytes = recorderRef.current.stop();
+      setRecording(false);
+      setStatus(`Recorded ${pcmBytes.length} bytes — playing back once`);
+      // Anna check only: play captured audio once to confirm it sounds right.
+      // Removed in step 2.6.
+      if (!playerRef.current) playerRef.current = new AudioPlayer();
+      await playerRef.current.unlock();
+      playerRef.current.queue(pcmBytes);
+      setTimeout(() => setStatus('Playback done — mic capture verified'), 2000);
+    }
+  }
 
   async function handleTest() {
     setStatus('Fetching token…');
@@ -64,13 +91,26 @@ export default function VoiceTestScreen() {
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#f7f7f7' }}
     >
       <View style={{ gap: 16, alignItems: 'center', maxWidth: 400, width: '100%' }}>
-        <Text style={{ fontSize: 20, fontWeight: '600' }}>Voice test (step 1.2)</Text>
+        <Text style={{ fontSize: 20, fontWeight: '600' }}>Voice test (step 1.2 / 1.3)</Text>
         <Text style={{ color: '#555' }}>{status}{chunks > 0 ? ` (${chunks} audio chunks)` : ''}</Text>
         <Pressable
           onPress={handleTest}
           style={{ backgroundColor: '#333', paddingVertical: 12, paddingHorizontal: 32, borderRadius: 8 }}
         >
-          <Text style={{ color: '#fff', fontWeight: '600' }}>Test</Text>
+          <Text style={{ color: '#fff', fontWeight: '600' }}>Test NPC reply</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleSpeak}
+          style={{
+            backgroundColor: recording ? '#c00' : '#555',
+            paddingVertical: 12,
+            paddingHorizontal: 32,
+            borderRadius: 8,
+          }}
+        >
+          <Text style={{ color: '#fff', fontWeight: '600' }}>
+            {recording ? 'Stop & play back' : 'Speak (mic test)'}
+          </Text>
         </Pressable>
         {transcript ? (
           <ScrollView
