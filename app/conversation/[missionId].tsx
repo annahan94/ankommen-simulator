@@ -232,14 +232,18 @@ export default function ConversationScreen() {
     }
   }, [speakPhase, isNpcPlaying, stopNpcAudio]);
 
-  const replayBubble = useCallback((bubbleId: string, audioBytes: Uint8Array[]) => {
-    void sharedPlayer.unlock();
+  const replayBubble = useCallback(async (bubbleId: string, audioBytes: Uint8Array[]) => {
     if (isNpcPlaying || audioBytes.length === 0) return;
+    // Set UI state immediately so the button shows ⏸ before the await.
+    setIsNpcPlaying(true);
+    setPlayingBubbleId(bubbleId);
+    // Await unlock so the AudioContext is fully running before we schedule audio.
+    // On the very first gesture the context starts suspended; queuing against a
+    // suspended context is unreliable on some browsers even if resume() was called.
+    await sharedPlayer.unlock();
     for (const chunk of audioBytes) {
       sharedPlayer.queue(chunk);
     }
-    setIsNpcPlaying(true);
-    setPlayingBubbleId(bubbleId);
     const totalBytes = audioBytes.reduce((n, c) => n + c.length, 0);
     const durationMs = Math.max(500, (totalBytes / 2 / 24000) * 1000);
     replayTimeoutRef.current = setTimeout(() => {
