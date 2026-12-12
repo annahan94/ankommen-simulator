@@ -46,7 +46,7 @@ async function callFlash(apiKey: string, prompt: string, schema: object): Promis
   }
 
   if (!res.ok) {
-    console.error(`Gemini Flash returned ${res.status}`);
+    console.log(`Gemini Flash HTTP ${res.status}`);
     return { ok: false, status: res.status };
   }
 
