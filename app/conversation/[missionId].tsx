@@ -321,7 +321,7 @@ export default function ConversationScreen() {
   ];
   const lastNpcBubble = [...allBubbles].reverse().find(b => b.speaker === 'npc');
 
-  const speakLabel = speakPhase === 'recording' ? '■ Send' : isNpcPlaying ? '■ Speak' : 'Speak';
+  const speakLabel = speakPhase === 'recording' ? '■ Send' : 'Speak';
 
   return (
     <View style={s.flex}>
