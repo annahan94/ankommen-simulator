@@ -14,6 +14,7 @@ export class AudioPlayer {
 
   queue(pcmBytes: Uint8Array) {
     if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
     const int16 = new Int16Array(pcmBytes.buffer, pcmBytes.byteOffset, pcmBytes.byteLength / 2);
     const float32 = new Float32Array(int16.length);
     for (let i = 0; i < int16.length; i++) {

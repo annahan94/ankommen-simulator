@@ -11,6 +11,7 @@ const VOICE_NAME = 'Iapetus';
 export default function VoiceTestScreen() {
   const [status, setStatus] = useState('Ready');
   const [transcript, setTranscript] = useState('');
+  const [chunks, setChunks] = useState(0);
   const sessionRef = useRef<LiveSession | null>(null);
   const playerRef = useRef<AudioPlayer | null>(null);
 
@@ -19,6 +20,7 @@ export default function VoiceTestScreen() {
     setTranscript('');
 
     try {
+      setChunks(0);
       if (!playerRef.current) playerRef.current = new AudioPlayer();
       await playerRef.current.unlock();
 
@@ -41,7 +43,7 @@ export default function VoiceTestScreen() {
           },
           onAudioChunk(bytes) {
             playerRef.current?.queue(bytes);
-            setStatus('Playing…');
+            setChunks((n) => n + 1);
           },
           onClose() {
             setStatus('Done');
@@ -63,7 +65,7 @@ export default function VoiceTestScreen() {
     >
       <View style={{ gap: 16, alignItems: 'center', maxWidth: 400, width: '100%' }}>
         <Text style={{ fontSize: 20, fontWeight: '600' }}>Voice test (step 1.2)</Text>
-        <Text style={{ color: '#555' }}>{status}</Text>
+        <Text style={{ color: '#555' }}>{status}{chunks > 0 ? ` (${chunks} audio chunks)` : ''}</Text>
         <Pressable
           onPress={handleTest}
           style={{ backgroundColor: '#333', paddingVertical: 12, paddingHorizontal: 32, borderRadius: 8 }}
