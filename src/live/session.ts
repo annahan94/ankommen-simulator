@@ -39,6 +39,8 @@ export class LiveSession {
       `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta` +
       `.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokenName)}`;
     this.ws = new WebSocket(url);
+    // Gemini sends binary frames; arraybuffer lets us decode them synchronously.
+    this.ws.binaryType = 'arraybuffer';
 
     this.ws.onopen = () => {
       this.ws.send(
@@ -60,10 +62,14 @@ export class LiveSession {
       );
     };
 
-    this.ws.onmessage = (event: MessageEvent<string>) => {
+    this.ws.onmessage = (event: MessageEvent) => {
       let msg: Record<string, unknown>;
       try {
-        msg = JSON.parse(event.data);
+        const text =
+          typeof event.data === 'string'
+            ? event.data
+            : new TextDecoder().decode(event.data as ArrayBuffer);
+        msg = JSON.parse(text);
       } catch {
         return;
       }
