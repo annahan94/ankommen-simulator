@@ -109,6 +109,7 @@ export default function ConversationScreen() {
               clearTimeout(timer);
               handedOff = true;
               sessionRef.current = session;
+              session?.triggerGreeting();
               setNpc(npcPick);
               setPhase('active');
             },
@@ -194,6 +195,7 @@ export default function ConversationScreen() {
   }, []);
 
   const handleSpeak = useCallback(() => {
+    void sharedPlayer.unlock(); // unlock AudioContext on first user gesture
     if (speakPhase === 'idle') {
       if (isNpcPlaying) {
         sharedPlayer.clear();
@@ -218,6 +220,7 @@ export default function ConversationScreen() {
   }, [speakPhase, isNpcPlaying]);
 
   const replayNpcAudio = useCallback(() => {
+    void sharedPlayer.unlock(); // unlock AudioContext if not yet done
     if (isNpcPlaying || npcAudioBytesRef.current.length === 0) return;
     for (const chunk of npcAudioBytesRef.current) {
       sharedPlayer.queue(chunk);

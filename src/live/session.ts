@@ -98,8 +98,13 @@ export class LiveSession {
       const text = (sc.outputTranscription as { text?: string } | undefined)?.text;
       if (text) callbacks.onTranscript(text);
 
+      // Debug: log serverContent keys so we can verify inputTranscription is arriving
+      console.debug('[live] serverContent keys:', Object.keys(sc));
       const learnerText = (sc.inputTranscription as { text?: string } | undefined)?.text;
-      if (learnerText && callbacks.onLearnerTranscript) callbacks.onLearnerTranscript(learnerText);
+      if (learnerText) {
+        console.debug('[live] inputTranscription:', learnerText);
+        callbacks.onLearnerTranscript?.(learnerText);
+      }
 
       if (sc.turnComplete) callbacks.onTurnComplete?.();
     };
@@ -148,14 +153,10 @@ export class LiveSession {
   // Gemini Live won't start generating without a first client message,
   // even when the system instruction says to open immediately.
   triggerGreeting() {
-    this.ws.send(
-      JSON.stringify({
-        clientContent: {
-          turns: [{ role: 'user', parts: [{ text: '.' }] }],
-          turnComplete: true,
-        },
-      }),
-    );
+    // A text clientContent turn is ignored in audio-only sessions on gemini-4-live.
+    // Sending a brief silent audio turn reliably triggers the NPC to open.
+    const silence = new Uint8Array(16000 * 0.2 * 2); // 200 ms, 16 kHz 16-bit mono
+    this.sendAudio(silence);
   }
 
   sendLanguageReminder(text: string) {
