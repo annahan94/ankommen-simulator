@@ -3,7 +3,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
-import { TamaguiProvider, View } from 'tamagui';
+import { View } from 'react-native';
+import { TamaguiProvider } from 'tamagui';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import config from '../tamagui.config';
@@ -47,16 +48,8 @@ function RootLayoutNav() {
     <TamaguiProvider config={config} defaultTheme={colorScheme === 'dark' ? 'dark' : 'light'}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         {/* Phone-width column: max 430px wide, centred on wider screens (spec: "Layout on wider screens") */}
-        <View
-          flex={1}
-          alignItems="center"
-          backgroundColor="$background"
-        >
-          <View
-            flex={1}
-            width="100%"
-            maxWidth={430}
-          >
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: 430 }}>
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="modal" options={{ presentation: 'modal' }} />

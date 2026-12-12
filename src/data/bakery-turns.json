@@ -1,0 +1,28 @@
+[
+  { "missionId": "bakery-schrippe", "turn": 1, "slot": "Rolls", "ledBy": "learner", "condition": "", "challenge": "Queue pressure; learner must claim their turn when NPC calls for next customer", "npcSaysExample": "Der Nächste, bitte! Was darf's sein?", "learnerMightSayExample": "Hallo! Welche Schrippen haben Sie heute?" },
+  { "missionId": "bakery-schrippe", "turn": 2, "slot": "Rolls", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Normale, Körner und Mohn.", "learnerMightSayExample": "Dann vier normale Schrippen, bitte." },
+  { "missionId": "bakery-schrippe", "turn": 3, "slot": "Sandwich", "ledBy": "learner", "condition": "", "challenge": "", "npcSaysExample": "Sonst noch was?", "learnerMightSayExample": "Und eine belegte Schrippe mit Käse, bitte." },
+  { "missionId": "bakery-schrippe", "turn": 4, "slot": "Anything else", "ledBy": "npc", "condition": "Said fast, with queue behind", "challenge": "", "npcSaysExample": "Sonst noch was?", "learnerMightSayExample": "Nein, das war's." },
+  { "missionId": "bakery-schrippe", "turn": 5, "slot": "Bag", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Tüte?", "learnerMightSayExample": "Nein, danke." },
+  { "missionId": "bakery-schrippe", "turn": 6, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Sechs vierzig. Mit Karte?", "learnerMightSayExample": "Ja, mit Karte." },
+  { "missionId": "bakery-schrippe", "turn": 7, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Danke, schönen Tag!", "learnerMightSayExample": "Danke, Ihnen auch!" },
+
+  { "missionId": "bakery-name-pastry", "turn": 1, "slot": "Pastry", "ledBy": "learner", "condition": "", "challenge": "", "npcSaysExample": "Hallo, was darf's sein?", "learnerMightSayExample": "Ich hätte gern… das da, bitte." },
+  { "missionId": "bakery-name-pastry", "turn": 2, "slot": "Pastry", "ledBy": "npc", "condition": "NPC names the item; learner must confirm and absorb the word", "challenge": "That pastry has just sold out; NPC suggests another one, and the learner repeats its name", "npcSaysExample": "Die Franzbrötchen?", "learnerMightSayExample": "Ja, genau." },
+  { "missionId": "bakery-name-pastry", "turn": 3, "slot": "Number of pieces", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Wie viele?", "learnerMightSayExample": "Zwei, bitte." },
+  { "missionId": "bakery-name-pastry", "turn": 4, "slot": "Anything else", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Sonst noch was?", "learnerMightSayExample": "Nein, danke." },
+  { "missionId": "bakery-name-pastry", "turn": 5, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Vier Euro. Mit Karte?", "learnerMightSayExample": "Ja." },
+  { "missionId": "bakery-name-pastry", "turn": 6, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Danke, schönen Tag!", "learnerMightSayExample": "Danke, Ihnen auch!" },
+
+  { "missionId": "bakery-which-loaf", "turn": 1, "slot": "Bread", "ledBy": "learner", "condition": "Learner points at a loaf they don't know", "challenge": "", "npcSaysExample": "Hallo, was darf's sein?", "learnerMightSayExample": "Was für ein Brot ist das?" },
+  { "missionId": "bakery-which-loaf", "turn": 2, "slot": "Bread", "ledBy": "npc", "condition": "", "challenge": "Only half a loaf left (\"Davon hab ich nur noch ein halbes.\"); learner accepts it or picks another loaf", "npcSaysExample": "Das ist ein Dinkelbrot.", "learnerMightSayExample": "Dann ein Dinkelbrot, bitte." },
+  { "missionId": "bakery-which-loaf", "turn": 3, "slot": "Bread", "ledBy": "learner", "condition": "Only if the assistant doesn't offer to slice it", "challenge": "", "npcSaysExample": "Bitte schön. Sonst noch was?", "learnerMightSayExample": "Können Sie es bitte schneiden?" },
+  { "missionId": "bakery-which-loaf", "turn": 4, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Klar, Moment. Mit Karte?", "learnerMightSayExample": "Ja, bitte." },
+  { "missionId": "bakery-which-loaf", "turn": 5, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Danke, schönen Tag!", "learnerMightSayExample": "Danke, Ihnen auch!" },
+
+  { "missionId": "bakery-small-talk", "turn": 1, "slot": "Rolls", "ledBy": "npc", "condition": "", "challenge": "Plain Schrippen are sold out; NPC offers Körnerschrippen instead, and the learner decides", "npcSaysExample": "Morgen! Was darf's sein?", "learnerMightSayExample": "Zwei Schrippen, bitte." },
+  { "missionId": "bakery-small-talk", "turn": 2, "slot": "Small talk", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Ganz schön kalt heute, wa?", "learnerMightSayExample": "Ja, sehr kalt! Backen Sie hier eigentlich alles selbst?" },
+  { "missionId": "bakery-small-talk", "turn": 3, "slot": "Small talk", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Ja, jeden Morgen ab drei. Sonst noch was?", "learnerMightSayExample": "Nein, das war's." },
+  { "missionId": "bakery-small-talk", "turn": 4, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Ein Euro zwanzig. Mit Karte?", "learnerMightSayExample": "Ja, mit Karte." },
+  { "missionId": "bakery-small-talk", "turn": 5, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Schönen Tag noch!", "learnerMightSayExample": "Danke, gleichfalls!" }
+]

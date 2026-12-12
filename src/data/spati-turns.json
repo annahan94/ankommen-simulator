@@ -1,0 +1,20 @@
+[
+  { "missionId": "spati-quick-stop", "turn": 1, "slot": "Item", "ledBy": "learner", "condition": "", "challenge": "", "npcSaysExample": "Hallo.", "learnerMightSayExample": "Hallo! Die Mate, bitte." },
+  { "missionId": "spati-quick-stop", "turn": 2, "slot": "Item", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Noch was?", "learnerMightSayExample": "Habt ihr Erdnüsse?" },
+  { "missionId": "spati-quick-stop", "turn": 3, "slot": "Item", "ledBy": "npc", "condition": "", "challenge": "Out of stock; NPC offers alternative", "npcSaysExample": "Klar, hier.", "learnerMightSayExample": "Danke." },
+  { "missionId": "spati-quick-stop", "turn": 4, "slot": "Bag", "ledBy": "npc", "condition": "NPC asks if the learner brought a bag", "challenge": "", "npcSaysExample": "Hast du ne Tüte?", "learnerMightSayExample": "Nee, passt so." },
+  { "missionId": "spati-quick-stop", "turn": 5, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "Exact change requested; learner asked for coins", "npcSaysExample": "Vier fuffzig.", "learnerMightSayExample": "Mit Karte, bitte." },
+  { "missionId": "spati-quick-stop", "turn": 6, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Schönen Abend noch!", "learnerMightSayExample": "Danke, dir auch!" },
+
+  { "missionId": "spati-track-it-down", "turn": 1, "slot": "Item", "ledBy": "learner", "condition": "", "challenge": "", "npcSaysExample": "Hallo.", "learnerMightSayExample": "Hallo, habt ihr Batterien?" },
+  { "missionId": "spati-track-it-down", "turn": 2, "slot": "Item", "ledBy": "npc", "condition": "NPC asks for battery type (AA or AAA); learner must specify", "challenge": "", "npcSaysExample": "Welche? AA oder AAA?", "learnerMightSayExample": "AA, bitte." },
+  { "missionId": "spati-track-it-down", "turn": 3, "slot": "Anything else", "ledBy": "npc", "condition": "", "challenge": "Only sold as an 8-pack; learner accepts or says no", "npcSaysExample": "Hier, bitte. Noch was?", "learnerMightSayExample": "Nee, das war's." },
+  { "missionId": "spati-track-it-down", "turn": 4, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Sechs neunzig.", "learnerMightSayExample": "Mit Karte, bitte." },
+  { "missionId": "spati-track-it-down", "turn": 5, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Tschüss!", "learnerMightSayExample": "Tschüss!" },
+
+  { "missionId": "spati-small-talk", "turn": 1, "slot": "Recommendation", "ledBy": "learner", "condition": "", "challenge": "", "npcSaysExample": "Na?", "learnerMightSayExample": "Hallo! Kannst du mir ein Bier empfehlen?" },
+  { "missionId": "spati-small-talk", "turn": 2, "slot": "Recommendation", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Nimm ein Pils von hier, das ist gut. Feierabend?", "learnerMightSayExample": "Ja, endlich! Bis wann habt ihr offen?" },
+  { "missionId": "spati-small-talk", "turn": 3, "slot": "Small talk", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Bis zwei. Am Wochenende länger.", "learnerMightSayExample": "Wow, lange!" },
+  { "missionId": "spati-small-talk", "turn": 4, "slot": "Payment", "ledBy": "npc", "condition": "", "challenge": "Card only from five euros; learner pays cash or adds something", "npcSaysExample": "Ein Euro achtzig.", "learnerMightSayExample": "Mit Karte, bitte." },
+  { "missionId": "spati-small-talk", "turn": 5, "slot": "Close", "ledBy": "npc", "condition": "", "challenge": "", "npcSaysExample": "Schönen Abend noch!", "learnerMightSayExample": "Dir auch!" }
+]

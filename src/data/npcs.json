@@ -1,0 +1,44 @@
+[
+  {
+    "id": "cafe-antoine",
+    "locationId": "cafe",
+    "name": "Antoine",
+    "role": { "de": "der Barista", "en": "Barista" },
+    "voice": "Iapetus"
+  },
+  {
+    "id": "cafe-laura",
+    "locationId": "cafe",
+    "name": "Laura",
+    "role": { "de": "die Barista", "en": "Barista" },
+    "voice": "Kore"
+  },
+  {
+    "id": "bakery-daniel",
+    "locationId": "bakery",
+    "name": "Daniel",
+    "role": { "de": "der Verkäufer", "en": "Bakery assistant" },
+    "voice": "Orus"
+  },
+  {
+    "id": "bakery-kim",
+    "locationId": "bakery",
+    "name": "Kim",
+    "role": { "de": "die Verkäuferin", "en": "Bakery assistant" },
+    "voice": "Zephyr"
+  },
+  {
+    "id": "spati-paul",
+    "locationId": "spati",
+    "name": "Paul",
+    "role": { "de": "der Kassierer", "en": "Cashier" },
+    "voice": "Fenrir"
+  },
+  {
+    "id": "spati-caro",
+    "locationId": "spati",
+    "name": "Caro",
+    "role": { "de": "die Kassiererin", "en": "Cashier" },
+    "voice": "Aoede"
+  }
+]

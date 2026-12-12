@@ -1,0 +1,146 @@
+[
+  {
+    "id": "cafe-order-coffee",
+    "locationId": "cafe",
+    "title": { "en": "Order a coffee", "de": "Einen Kaffee bestellen" },
+    "emoji": "☕",
+    "tasks": [
+      { "en": "Order a hot drink", "de": "Ein Heißgetränk bestellen" },
+      { "en": "Ask what sizes they have", "de": "Nach den Größen fragen" },
+      { "en": "Ask what milk they have", "de": "Nach der Milch fragen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "cafe-own-cup",
+    "locationId": "cafe",
+    "title": { "en": "Bring your own cup", "de": "Deinen eigenen Becher mitbringen" },
+    "emoji": "♻️",
+    "tasks": [
+      { "en": "Order a takeaway drink", "de": "Ein Getränk zum Mitnehmen bestellen" },
+      { "en": "Ask if you can get it iced", "de": "Fragen, ob du es auf Eis bekommst" },
+      { "en": "Ask them to put it in your cup", "de": "Bitten, es in deinen Becher zu machen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "cafe-laptops",
+    "locationId": "cafe",
+    "title": { "en": "Work on your laptop", "de": "Mit dem Laptop arbeiten" },
+    "emoji": "💻",
+    "tasks": [
+      { "en": "Order a coffee", "de": "Einen Kaffee bestellen" },
+      { "en": "Ask if you can work on your laptop", "de": "Fragen, ob du mit dem Laptop arbeiten kannst" },
+      { "en": "Ask for the Wi-Fi password", "de": "Nach dem WLAN-Passwort fragen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "cafe-toilet",
+    "locationId": "cafe",
+    "title": { "en": "Use the toilet", "de": "Die Toilette benutzen" },
+    "emoji": "🚻",
+    "tasks": [
+      { "en": "Ask if there is a toilet", "de": "Fragen, ob es eine Toilette gibt" },
+      { "en": "Order something", "de": "Etwas bestellen" },
+      { "en": "Find out where the toilet is", "de": "Herausfinden, wo die Toilette ist" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "cafe-small-talk",
+    "locationId": "cafe",
+    "title": { "en": "Make small talk", "de": "Smalltalk machen" },
+    "emoji": "💬",
+    "tasks": [
+      { "en": "Order a coffee", "de": "Einen Kaffee bestellen" },
+      { "en": "Chat about the neighbourhood", "de": "Über den Kiez reden" },
+      { "en": "Ask if they have worked here long", "de": "Fragen, ob sie schon lange hier arbeiten" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "bakery-schrippe",
+    "locationId": "bakery",
+    "title": { "en": "Buy bread rolls", "de": "Schrippen kaufen" },
+    "emoji": "🥖",
+    "tasks": [
+      { "en": "Ask what rolls they have", "de": "Fragen, welche Schrippen sie haben" },
+      { "en": "Order four rolls", "de": "Vier Schrippen bestellen" },
+      { "en": "Also order a filled roll", "de": "Auch eine belegte Schrippe bestellen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "bakery-name-pastry",
+    "locationId": "bakery",
+    "title": { "en": "Name the pastry", "de": "Das Gebäck benennen" },
+    "emoji": "🥐",
+    "tasks": [
+      { "en": "Point at a pastry", "de": "Auf ein Gebäck zeigen" },
+      { "en": "Ask what it is called", "de": "Fragen, wie es heißt" },
+      { "en": "Order two of them", "de": "Zwei davon bestellen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "bakery-which-loaf",
+    "locationId": "bakery",
+    "title": { "en": "Buy a loaf", "de": "Ein Brot kaufen" },
+    "emoji": "🍞",
+    "tasks": [
+      { "en": "Ask what kind of bread it is", "de": "Fragen, was für ein Brot das ist" },
+      { "en": "Order a loaf", "de": "Ein Brot bestellen" },
+      { "en": "Ask to have it sliced", "de": "Bitten, es zu schneiden" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "bakery-small-talk",
+    "locationId": "bakery",
+    "title": { "en": "Make small talk", "de": "Smalltalk machen" },
+    "emoji": "💬",
+    "tasks": [
+      { "en": "Order some rolls", "de": "Schrippen bestellen" },
+      { "en": "Comment on the weather", "de": "Das Wetter kommentieren" },
+      { "en": "Ask if they bake everything themselves", "de": "Fragen, ob sie alles selbst backen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "spati-quick-stop",
+    "locationId": "spati",
+    "title": { "en": "Quick stop", "de": "Kurz reingehen" },
+    "emoji": "⚡",
+    "tasks": [
+      { "en": "Order a Mate", "de": "Eine Mate bestellen" },
+      { "en": "Ask if they have peanuts", "de": "Fragen, ob sie Erdnüsse haben" },
+      { "en": "Say you don't need a bag", "de": "Sagen, dass du keine Tüte brauchst" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "spati-track-it-down",
+    "locationId": "spati",
+    "title": { "en": "Track it down", "de": "Etwas auftreiben" },
+    "emoji": "🔍",
+    "tasks": [
+      { "en": "Ask if they have batteries", "de": "Fragen, ob sie Batterien haben" },
+      { "en": "Specify the type (AA)", "de": "Den Typ angeben (AA)" },
+      { "en": "Pay", "de": "Bezahlen" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  },
+  {
+    "id": "spati-small-talk",
+    "locationId": "spati",
+    "title": { "en": "Make small talk", "de": "Smalltalk machen" },
+    "emoji": "💬",
+    "tasks": [
+      { "en": "Ask for a beer recommendation", "de": "Nach einer Bierempfehlung fragen" },
+      { "en": "Chat about the evening", "de": "Über den Abend reden" },
+      { "en": "Ask how late they are open", "de": "Fragen, bis wann sie offen haben" }
+    ],
+    "status": "Approved by Anna 11 Dec"
+  }
+]

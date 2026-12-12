@@ -1,0 +1,34 @@
+[
+  {
+    "id": "berlin",
+    "name": { "de": "Berlin", "en": "Berlin" },
+    "country": "Germany",
+    "learningLanguage": "de",
+    "neighbourhoodTerm": "Kiez",
+    "version": "MVP"
+  },
+  {
+    "id": "hamburg",
+    "name": { "de": "Hamburg", "en": "Hamburg" },
+    "country": "Germany",
+    "learningLanguage": "de",
+    "neighbourhoodTerm": null,
+    "version": "V3"
+  },
+  {
+    "id": "munich",
+    "name": { "de": "München", "en": "Munich" },
+    "country": "Germany",
+    "learningLanguage": "de",
+    "neighbourhoodTerm": null,
+    "version": "V3"
+  },
+  {
+    "id": "rest-of-germany",
+    "name": { "de": "Rest of Germany", "en": "Rest of Germany" },
+    "country": "Germany",
+    "learningLanguage": "de",
+    "neighbourhoodTerm": null,
+    "version": "V3"
+  }
+]
