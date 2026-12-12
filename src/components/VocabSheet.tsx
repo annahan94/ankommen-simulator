@@ -35,12 +35,7 @@ export default function VocabSheet({ open, onOpenChange, vocab }: Props) {
                   <Text style={s.en}>{item.en}</Text>
                 </View>
                 {/* Speaker icon — disabled until tier 3 */}
-                <Text
-                  style={s.speaker}
-                  accessibilityLabel="Play pronunciation (not yet available)"
-                >
-                  ♪
-                </Text>
+                <Text style={s.speaker}>♪</Text>
               </View>
             ))}
           </View>
