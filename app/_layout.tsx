@@ -54,6 +54,7 @@ function RootLayoutNav() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
               <Stack.Screen name="dev/tamagui" options={{ headerShown: false }} />
+              <Stack.Screen name="mission/[missionId]" options={{ headerShown: false }} />
             </Stack>
           </View>
         </View>

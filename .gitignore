@@ -42,3 +42,5 @@ yarn-error.*
 .vercel
 fixtures/*.pcm
 fixtures/*.wav
+.env*
+/test-results

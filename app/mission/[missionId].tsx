@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Button, Text } from 'tamagui';
+import { getMissions } from '../../src/data/load';
+import VocabSheet from '../../src/components/VocabSheet';
+
+const missions = getMissions();
+
+export default function MissionBriefScreen() {
+  const { missionId } = useLocalSearchParams<{ missionId: string }>();
+  const [vocabOpen, setVocabOpen] = useState(false);
+
+  const mission = missions.find(m => m.id === missionId);
+
+  if (!mission) {
+    return (
+      <View style={[s.flex, s.center]}>
+        <Text>Mission not found</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.flex}>
+      {/* App bar */}
+      <View style={s.appBar}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityLabel="Back"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={s.backArrow}>←</Text>
+        </TouchableOpacity>
+        <Text style={s.appBarTitle} numberOfLines={1}>
+          {mission.title.en}
+        </Text>
+      </View>
+
+      <View style={s.divider} />
+
+      <ScrollView style={s.flex} contentContainerStyle={s.body}>
+        <Text style={s.sectionLabel}>Your mission tasks</Text>
+
+        {mission.tasks.map((task) => (
+          <View key={task.id} style={s.task}>
+            <Text style={s.taskEn}>{task.text.en}</Text>
+            <Text style={s.taskDe}>{task.text.de}</Text>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Footer */}
+      <View style={s.footer}>
+        <View style={s.buttonRow}>
+          <Button
+            variant="outlined"
+            onPress={() => setVocabOpen(true)}
+            accessibilityLabel="Vocabulary list"
+          >
+            Vocabulary list ›
+          </Button>
+        </View>
+        <View style={s.buttonRow}>
+          <Button
+            onPress={() => {
+              // step 2.5a: navigate to conversation screen
+            }}
+            accessibilityLabel="Start conversation"
+          >
+            Start conversation
+          </Button>
+        </View>
+      </View>
+
+      <VocabSheet
+        open={vocabOpen}
+        onOpenChange={setVocabOpen}
+        vocab={mission.vocab}
+      />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: '#fff' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  appBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 12 },
+  backArrow: { fontSize: 22 },
+  appBarTitle: { flex: 1, fontSize: 18, fontWeight: '600' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#ccc' },
+  body: { padding: 16 },
+  sectionLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, color: '#888', marginBottom: 16 },
+  task: { marginBottom: 20 },
+  taskEn: { fontSize: 16, fontWeight: '600' },
+  taskDe: { fontSize: 14, color: '#666', marginTop: 2 },
+  footer: { paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12, gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc' },
+  buttonRow: { width: '100%' },
+});
