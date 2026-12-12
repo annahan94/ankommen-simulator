@@ -40,7 +40,8 @@
     "check-data": "tsx scripts/check-data.ts",
     "test-load": "tsx scripts/test-load.ts",
     "live-smoke": "tsx scripts/live-smoke.ts",
-    "test-audio": "tsx scripts/test-audio.ts"
+    "test-audio": "tsx scripts/test-audio.ts",
+    "live-speech-smoke": "tsx scripts/live-speech-smoke.ts"
   },
   "private": true
 }
