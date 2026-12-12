@@ -12,6 +12,7 @@ export interface LiveSessionCallbacks {
   onTranscript(text: string): void;
   onLearnerTranscript?: (text: string) => void;
   onAudioChunk(bytes: Uint8Array): void;
+  onTurnComplete?: () => void;
   onClose(): void;
   onError(err: Error): void;
 }
@@ -99,6 +100,8 @@ export class LiveSession {
 
       const learnerText = (sc.inputTranscription as { text?: string } | undefined)?.text;
       if (learnerText && callbacks.onLearnerTranscript) callbacks.onLearnerTranscript(learnerText);
+
+      if (sc.turnComplete) callbacks.onTurnComplete?.();
     };
 
     this.ws.onerror = () => callbacks.onError(new Error('WebSocket error'));
