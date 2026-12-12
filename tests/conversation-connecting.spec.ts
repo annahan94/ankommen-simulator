@@ -8,11 +8,27 @@ const MOCK_NPC_PROMPT = {
   npcRoleEn: 'Barista',
 };
 
-const MOCK_TRANSCRIPT = 'Guten Tag! Was darf ich Ihnen bringen?';
+const NPC_TURN_1 = 'Guten Tag! Was darf ich Ihnen bringen?';
+const LEARNER_TURN = 'Einen Kaffee bitte.';
+const NPC_TURN_2 = 'Gerne! Groß oder klein?';
 
-// Injected into the page before any JS runs: replaces WebSocket with a mock that
-// delivers setupComplete + a transcript message for the Gemini Live URL.
-function injectWebSocketMock() {
+// Injected before any JS runs. Replaces WebSocket and getUserMedia with mocks.
+function injectMocks() {
+  // Mock getUserMedia so MicRecorder.start() succeeds without real hardware
+  const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    if (constraints?.audio) {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      osc.frequency.value = 440;
+      const dest = ctx.createMediaStreamDestination();
+      osc.connect(dest);
+      osc.start();
+      return dest.stream;
+    }
+    return origGetUserMedia(constraints);
+  };
+
   window.WebSocket = class MockWebSocket {
     binaryType = 'arraybuffer';
     readyState = 0;
@@ -23,17 +39,14 @@ function injectWebSocketMock() {
 
     constructor(url: string) {
       if (!url.includes('generativelanguage')) return;
-      // Simulate WebSocket handshake and Gemini Live event sequence
       setTimeout(() => {
         this.readyState = 1;
         this.onopen?.(new Event('open'));
         setTimeout(() => {
-          // setupComplete
           this.onmessage?.(new MessageEvent('message', {
             data: JSON.stringify({ setupComplete: {} }),
           }));
           setTimeout(() => {
-            // NPC transcript + turnComplete
             this.onmessage?.(new MessageEvent('message', {
               data: JSON.stringify({
                 serverContent: {
@@ -48,7 +61,35 @@ function injectWebSocketMock() {
       }, 30);
     }
 
-    send(_data: unknown) {}
+    send(data: string) {
+      try {
+        const msg = JSON.parse(data) as Record<string, unknown>;
+        const cc = msg.clientContent as Record<string, unknown> | undefined;
+        const turns = cc?.turns as Array<Record<string, unknown>> | undefined;
+        const hasPcm = turns?.[0]?.parts && JSON.stringify(turns[0].parts).includes('audio/pcm');
+        if (hasPcm) {
+          setTimeout(() => {
+            this.onmessage?.(new MessageEvent('message', {
+              data: JSON.stringify({
+                serverContent: { inputTranscription: { text: 'Einen Kaffee bitte.' } },
+              }),
+            }));
+            setTimeout(() => {
+              this.onmessage?.(new MessageEvent('message', {
+                data: JSON.stringify({
+                  serverContent: {
+                    modelTurn: { parts: [] },
+                    outputTranscription: { text: 'Gerne! Groß oder klein?' },
+                    turnComplete: true,
+                  },
+                }),
+              }));
+            }, 50);
+          }, 50);
+        }
+      } catch {}
+    }
+
     close() {
       this.readyState = 3;
       this.onclose?.(new CloseEvent('close'));
@@ -65,10 +106,8 @@ async function setup(
   });
   const page = await context.newPage();
 
-  // WebSocket mock — in place before any page JS runs
-  await page.addInitScript(injectWebSocketMock);
+  await page.addInitScript(injectMocks);
 
-  // Token endpoint
   if (opts.blockToken) {
     await page.route('**/api/live-token', route => route.abort());
   } else {
@@ -81,7 +120,6 @@ async function setup(
     );
   }
 
-  // NPC prompt endpoint
   await page.route('**/api/npc-prompt**', route =>
     route.fulfill({
       status: 200,
@@ -93,26 +131,43 @@ async function setup(
   return { page, context };
 }
 
-test.describe('conversation connecting — cafe-order-coffee', () => {
-  // --- 2.5a: state machine ---
-
+test.describe('conversation — cafe-order-coffee', () => {
   test('normal flow: NPC bubble and app bar appear after connection', async ({ browser }) => {
     const { page, context } = await setup(browser, { grantMic: true });
     await page.goto('/mission/cafe-order-coffee');
     await page.waitForSelector('text=Order coffee', { timeout: 15000 });
     await page.getByText('Start conversation').click();
 
-    // App bar: bilingual mission title
     await expect(page.getByText('Kaffee bestellen')).toBeVisible({ timeout: 8000 });
-
-    // NPC banner: English role is always "Barista" regardless of gendered article
     await expect(page.getByText('Barista').first()).toBeVisible({ timeout: 5000 });
-
-    // NPC bubble: transcript text
-    await expect(page.getByText(MOCK_TRANSCRIPT)).toBeVisible({ timeout: 5000 });
-
-    // Speak button is present (disabled)
+    await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 5000 });
     await expect(page.getByText('Speak')).toBeVisible();
+
+    await context.close();
+  });
+
+  test('learner turn: Speak→Send produces learner bubble, then second NPC bubble', async ({ browser }) => {
+    const { page, context } = await setup(browser, { grantMic: true });
+    await page.goto('/mission/cafe-order-coffee');
+    await page.waitForSelector('text=Order coffee', { timeout: 15000 });
+    await page.getByText('Start conversation').click();
+
+    // Wait for first NPC turn
+    await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
+
+    // Tap Speak to start recording
+    await page.getByText('Speak').click();
+    await expect(page.getByText('■ Send')).toBeVisible({ timeout: 3000 });
+
+    // Brief recording, then tap to send
+    await page.waitForTimeout(200);
+    await page.getByText('■ Send').click();
+
+    // Learner bubble appears
+    await expect(page.getByText(LEARNER_TURN)).toBeVisible({ timeout: 8000 });
+
+    // Second NPC bubble appears after
+    await expect(page.getByText(NPC_TURN_2)).toBeVisible({ timeout: 8000 });
 
     await context.close();
   });
@@ -135,7 +190,6 @@ test.describe('conversation connecting — cafe-order-coffee', () => {
     await page.getByText('Start conversation').click();
     await expect(page.getByText('Connection failed')).toBeVisible({ timeout: 15000 });
 
-    // Unblock token and retry
     await page.unroute('**/api/live-token');
     await page.route('**/api/live-token', route =>
       route.fulfill({
@@ -146,7 +200,7 @@ test.describe('conversation connecting — cafe-order-coffee', () => {
     );
 
     await page.getByText('Try again').click();
-    await expect(page.getByText(MOCK_TRANSCRIPT)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
 
     await context.close();
   });

@@ -6,14 +6,16 @@ import { getMissions, getLocations } from '../../src/data/load';
 import type { Npc } from '../../src/data/types';
 import { selectNpc } from '../../src/live/selectNpc';
 import { LiveSession } from '../../src/live/session';
+import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
 
 type Phase = 'checking' | 'permission' | 'connecting' | 'failed' | 'active';
+type SpeakPhase = 'idle' | 'recording';
 
 type Bubble = {
   id: string;
-  speaker: 'npc';
+  speaker: 'npc' | 'learner';
   text: string;
 };
 
@@ -29,12 +31,17 @@ export default function ConversationScreen() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [pendingNpcText, setPendingNpcText] = useState('');
   const [isNpcPlaying, setIsNpcPlaying] = useState(false);
+  const [learnerTranscript, setLearnerTranscript] = useState('');
+  const [speakPhase, setSpeakPhase] = useState<SpeakPhase>('idle');
 
-  // Refs: avoid stale closures in WebSocket callbacks
+  // Refs
   const pendingNpcTextRef = useRef('');
   const npcAudioBytesRef = useRef<Uint8Array[]>([]);
+  const learnerTranscriptRef = useRef('');
+  const learnerFinalizedRef = useRef(true);
   const replayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef<LiveSession | null>(null);
+  const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
 
   const mission = missions.find(m => m.id === missionId);
@@ -59,7 +66,7 @@ export default function ConversationScreen() {
     if (phase !== 'connecting') return;
     const attempt = ++connectAttempt.current;
     let cancelled = false;
-    let handedOff = false; // true when setupComplete fired — session lives on in active phase
+    let handedOff = false;
     let session: LiveSession | null = null;
 
     const timer = setTimeout(() => {
@@ -80,15 +87,15 @@ export default function ConversationScreen() {
         const tokenData: { name?: string } = await tokenRes.json();
         const promptData: {
           systemInstruction?: string;
-          languageReminder?: string;
           voiceName?: string;
         } = await promptRes.json();
         if (!tokenData.name || !promptData.systemInstruction) throw new Error('data missing');
         if (cancelled || attempt !== connectAttempt.current) return;
 
-        // Reset audio state for this connection
         pendingNpcTextRef.current = '';
         npcAudioBytesRef.current = [];
+        learnerTranscriptRef.current = '';
+        learnerFinalizedRef.current = true;
 
         session = new LiveSession(
           tokenData.name,
@@ -100,7 +107,7 @@ export default function ConversationScreen() {
             onSetupComplete() {
               if (cancelled || attempt !== connectAttempt.current) return;
               clearTimeout(timer);
-              handedOff = true; // don't close session in cleanup
+              handedOff = true;
               sessionRef.current = session;
               setNpc(npcPick);
               setPhase('active');
@@ -112,9 +119,28 @@ export default function ConversationScreen() {
             },
             onAudioChunk(bytes) {
               if (cancelled && !handedOff) return;
+              // Finalize learner bubble before first NPC audio chunk
+              if (!learnerFinalizedRef.current) {
+                const lText = learnerTranscriptRef.current.trim();
+                learnerTranscriptRef.current = '';
+                setLearnerTranscript('');
+                learnerFinalizedRef.current = true;
+                if (lText) {
+                  setBubbles(prev => [
+                    ...prev,
+                    { id: `l-${Date.now()}`, speaker: 'learner', text: lText },
+                  ]);
+                }
+              }
               sharedPlayer.queue(bytes);
               npcAudioBytesRef.current.push(bytes);
               setIsNpcPlaying(true);
+            },
+            onLearnerTranscript(text) {
+              if (cancelled && !handedOff) return;
+              learnerFinalizedRef.current = false;
+              learnerTranscriptRef.current += text;
+              setLearnerTranscript(learnerTranscriptRef.current);
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
@@ -124,7 +150,7 @@ export default function ConversationScreen() {
               if (finalText.trim()) {
                 setBubbles(prev => [
                   ...prev,
-                  { id: Date.now().toString(), speaker: 'npc', text: finalText.trim() },
+                  { id: `n-${Date.now()}`, speaker: 'npc', text: finalText.trim() },
                 ]);
               }
               setIsNpcPlaying(false);
@@ -151,7 +177,6 @@ export default function ConversationScreen() {
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      // Only close the session if we haven't handed it off to the active phase
       if (!handedOff) {
         session?.close();
         sessionRef.current = null;
@@ -163,9 +188,34 @@ export default function ConversationScreen() {
   useEffect(() => {
     return () => {
       sessionRef.current?.close();
+      micRef.current?.stop();
       if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
     };
   }, []);
+
+  const handleSpeak = useCallback(() => {
+    if (speakPhase === 'idle') {
+      if (isNpcPlaying) {
+        sharedPlayer.clear();
+        setIsNpcPlaying(false);
+        return;
+      }
+      learnerTranscriptRef.current = '';
+      learnerFinalizedRef.current = true;
+      setLearnerTranscript('');
+      npcAudioBytesRef.current = [];
+      const mic = new MicRecorder();
+      micRef.current = mic;
+      mic.start().then(() => setSpeakPhase('recording')).catch(() => {});
+    } else {
+      const bytes = micRef.current?.stop() ?? new Uint8Array(0);
+      micRef.current = null;
+      setSpeakPhase('idle');
+      if (bytes.length > 0 && sessionRef.current) {
+        sessionRef.current.sendAudio(bytes);
+      }
+    }
+  }, [speakPhase, isNpcPlaying]);
 
   const replayNpcAudio = useCallback(() => {
     if (isNpcPlaying || npcAudioBytesRef.current.length === 0) return;
@@ -242,7 +292,9 @@ export default function ConversationScreen() {
               onPress={() => {
                 setBubbles([]);
                 setPendingNpcText('');
+                setLearnerTranscript('');
                 setIsNpcPlaying(false);
+                setSpeakPhase('idle');
                 setPhase('connecting');
               }}
             >
@@ -255,22 +307,27 @@ export default function ConversationScreen() {
   }
 
   // phase === 'active'
-  const allBubbles = [
+  const allBubbles: Bubble[] = [
     ...bubbles,
-    ...(pendingNpcText ? [{ id: 'pending', speaker: 'npc' as const, text: pendingNpcText }] : []),
+    ...(learnerTranscript
+      ? [{ id: 'learner-pending', speaker: 'learner' as const, text: learnerTranscript }]
+      : []),
+    ...(pendingNpcText
+      ? [{ id: 'npc-pending', speaker: 'npc' as const, text: pendingNpcText }]
+      : []),
   ];
-  const lastNpcBubbleId = allBubbles.length > 0 ? allBubbles[allBubbles.length - 1].id : null;
+  const lastNpcBubble = [...allBubbles].reverse().find(b => b.speaker === 'npc');
+
+  const speakLabel = speakPhase === 'recording' ? '■ Send' : isNpcPlaying ? '■ Speak' : 'Speak';
 
   return (
     <View style={s.flex}>
-      {/* App bar */}
       <AppBar
-        titleDe={`${location.name.de}: ${mission.title.de}`}
-        titleEn={`${location.name.en}: ${mission.title.en}`}
+        titleDe={`${location.name.de ?? ''}: ${mission.title.de}`}
+        titleEn={`${location.name.en ?? ''}: ${mission.title.en}`}
       />
       <View style={s.divider} />
 
-      {/* NPC banner */}
       {npc && (
         <View style={s.npcBanner}>
           <Text style={s.npcRoleDe}>{npc.role.de}</Text>
@@ -278,33 +335,44 @@ export default function ConversationScreen() {
         </View>
       )}
 
-      {/* Bubble list */}
       <ScrollView style={s.flex} contentContainerStyle={s.bubbleList}>
         {allBubbles.map(b => {
-          const isLast = b.id === lastNpcBubbleId;
-          return (
-            <View key={b.id} style={s.npcBubbleRow}>
-              <View style={s.npcBubble}>
-                <Text style={s.bubbleText}>{b.text}</Text>
+          const isNpc = b.speaker === 'npc';
+          const isLastNpc = isNpc && b.id === lastNpcBubble?.id;
+          if (isNpc) {
+            return (
+              <View key={b.id} style={s.npcBubbleRow}>
+                <View style={s.npcBubble}>
+                  <Text style={s.bubbleText}>{b.text}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={isLastNpc ? replayNpcAudio : undefined}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={s.speakerBtn}
+                >
+                  <Text style={s.speakerIcon}>
+                    {isLastNpc && isNpcPlaying ? '⏸' : '▶'}
+                  </Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                onPress={isLast ? replayNpcAudio : undefined}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={s.speakerBtn}
-              >
-                <Text style={s.speakerIcon}>
-                  {isLast && isNpcPlaying ? '⏸' : '▶'}
-                </Text>
-              </TouchableOpacity>
+            );
+          }
+          return (
+            <View key={b.id} style={s.learnerBubbleRow}>
+              <View style={s.learnerBubble}>
+                <Text style={[s.bubbleText, s.learnerBubbleText]}>{b.text}</Text>
+              </View>
             </View>
           );
         })}
       </ScrollView>
 
-      {/* Footer — Speak visible but inactive (fence for 2.6) */}
       <View style={s.footer}>
-        <View style={s.ctaRow}>
-          <Button disabled>Speak</Button>
+        <View style={s.footerRow}>
+          <Button disabled style={s.footerSideBtn}>Hint</Button>
+          <TouchableOpacity style={s.speakBtn} onPress={handleSpeak}>
+            <Text style={s.speakBtnText}>{speakLabel}</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </View>
@@ -337,16 +405,27 @@ const s = StyleSheet.create({
   bubbleList: { padding: 16, gap: 12 },
   npcBubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '85%' },
   npcBubble: {
-    flex: 1,
-    backgroundColor: '#F0F0F0', borderRadius: 16,
+    flex: 1, backgroundColor: '#F0F0F0', borderRadius: 16,
+    paddingHorizontal: 14, paddingVertical: 10,
+  },
+  learnerBubbleRow: { alignSelf: 'flex-end', maxWidth: '85%' },
+  learnerBubble: {
+    backgroundColor: '#1A1A1A', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10,
   },
   bubbleText: { fontSize: 15, lineHeight: 22 },
+  learnerBubbleText: { color: '#fff' },
   speakerBtn: { paddingBottom: 2 },
   speakerIcon: { fontSize: 16, color: '#555' },
   footer: {
     paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc',
-    alignItems: 'center',
   },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  footerSideBtn: { flex: 1 },
+  speakBtn: {
+    flex: 2, backgroundColor: '#1A1A1A', borderRadius: 24,
+    paddingVertical: 14, alignItems: 'center',
+  },
+  speakBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

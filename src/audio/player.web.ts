@@ -12,6 +12,15 @@ export class AudioPlayer {
     return this.ctx.resume();
   }
 
+  // Cancel all queued audio (e.g. learner interrupts NPC mid-speech).
+  clear() {
+    if (!this.ctx) return;
+    void this.ctx.close();
+    this.ctx = new AudioContext({ sampleRate: 24000 });
+    void this.ctx.resume();
+    this.nextStartTime = 0;
+  }
+
   queue(pcmBytes: Uint8Array) {
     if (!this.ctx) return;
     if (this.ctx.state === 'suspended') void this.ctx.resume();
