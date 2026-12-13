@@ -153,14 +153,15 @@ export class LiveSession {
   // Gemini Live won't start generating without a first client message,
   // even when the system instruction says to open immediately.
   triggerGreeting() {
-    // Send a neutral single-character turn to kick off NPC generation.
-    // 'Hallo?' caused Gemini to respond with its own greeting instead of
-    // the scripted opening line. '.' is neutral enough that Gemini falls
-    // back to the system instruction's ERSTER SATZ directive.
+    // 'Hallo?' triggered Gemini's greeting response, overriding the scripted
+    // opening line. '.' caused no response (no language signal).
+    // 'Na?' is informal German ('So?' / 'Well?') — gives Gemini a German
+    // language signal without being a greeting, so it falls back to the
+    // system instruction's ERSTER SATZ directive.
     this.ws.send(
       JSON.stringify({
         clientContent: {
-          turns: [{ role: 'user', parts: [{ text: '.' }] }],
+          turns: [{ role: 'user', parts: [{ text: 'Na?' }] }],
           turnComplete: true,
         },
       }),
