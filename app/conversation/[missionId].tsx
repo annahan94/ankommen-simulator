@@ -10,7 +10,7 @@ import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
 
-type Phase = 'checking' | 'permission' | 'connecting' | 'failed' | 'active';
+type Phase = 'checking' | 'permission' | 'connecting' | 'ready' | 'failed' | 'active';
 type SpeakPhase = 'idle' | 'recording';
 
 type Bubble = {
@@ -43,6 +43,7 @@ export default function ConversationScreen() {
   const learnerFinalizedRef = useRef(true);
   const replayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef<LiveSession | null>(null);
+  const openingLineRef = useRef<string>('');
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
 
@@ -112,9 +113,9 @@ export default function ConversationScreen() {
               clearTimeout(timer);
               handedOff = true;
               sessionRef.current = session;
-              session?.triggerGreeting(promptData.openingLine ?? '');
+              openingLineRef.current = promptData.openingLine ?? '';
               setNpc(npcPick);
-              setPhase('active');
+              setPhase('ready');
             },
             onTranscript(text) {
               if (cancelled && !handedOff) return;
@@ -306,6 +307,32 @@ export default function ConversationScreen() {
           <Text style={s.missionDe}>{mission.title.de}</Text>
           <Text style={s.missionEn}>{mission.title.en}</Text>
           <ActivityIndicator size="large" style={{ marginTop: 32 }} />
+        </View>
+      </View>
+    );
+  }
+
+  if (phase === 'ready') {
+    return (
+      <View style={s.flex}>
+        <AppBar titleDe={location.name.de ?? ''} titleEn={location.name.en ?? ''} />
+        <View style={s.divider} />
+        <View style={[s.flex, s.center]}>
+          <Text style={s.missionDe}>{mission.title.de}</Text>
+          <Text style={s.missionEn}>{mission.title.en}</Text>
+          <View style={s.ctaRow}>
+            <Button
+              onPress={() => {
+                // User gesture — unlock AudioContext before the first NPC audio arrives.
+                // Without this, the opening line audio is dropped because ctx is null.
+                void sharedPlayer.unlock();
+                sessionRef.current?.triggerGreeting(openingLineRef.current);
+                setPhase('active');
+              }}
+            >
+              Loslegen
+            </Button>
+          </View>
         </View>
       </View>
     );
