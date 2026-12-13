@@ -29,6 +29,7 @@ export class AudioPlayer {
   }
 
   queue(pcmBytes: Uint8Array) {
+    console.log('[audio] queue entry — ctx:', this.ctx ? this.ctx.state : 'null', 'bytes:', pcmBytes.length);
     if (!this.ctx) return;
     if (pcmBytes.length === 0) return; // skip empty chunks (createBuffer throws on 0 frames)
     if (this.ctx.state === 'suspended') void this.ctx.resume();
