@@ -149,18 +149,15 @@ export class LiveSession {
     this.ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
   }
 
-  // Sends a silent empty turn to trigger the NPC's opening line.
-  // Gemini Live won't start generating without a first client message,
-  // even when the system instruction says to open immediately.
-  triggerGreeting() {
-    // 'Hallo?' triggered Gemini's greeting response, overriding the scripted
-    // opening line. '.' caused no response (no language signal).
-    // 'Bitte.' is unambiguously German ('Please.') — clear language signal,
-    // not a greeting, so Gemini falls back to the ERSTER SATZ directive.
+  // Sends the opening line explicitly so Gemini says it verbatim.
+  // System-instruction-only approaches (ERSTER SATZ) were unreliable —
+  // Gemini kept generating its own greeting. Putting the exact line in the
+  // user message makes it the most recent instruction, which Gemini follows.
+  triggerGreeting(openingLine: string) {
     this.ws.send(
       JSON.stringify({
         clientContent: {
-          turns: [{ role: 'user', parts: [{ text: 'Bitte.' }] }],
+          turns: [{ role: 'user', parts: [{ text: `Starte jetzt. Dein erster Satz ist: „${openingLine}"` }] }],
           turnComplete: true,
         },
       }),

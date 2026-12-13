@@ -8,6 +8,7 @@ export const CHALLENGE_PROBABILITY = 0.7;
 type BuiltPrompt = {
   systemInstruction: string;
   languageReminder: string;
+  openingLine: string;
   npc: Npc;
 };
 
@@ -85,5 +86,5 @@ export function buildNpcPrompt(
   const unfilled = prompt.match(/\{[a-z_]+\}/);
   if (unfilled) throw new Error(`Unfilled placeholder in NPC prompt: ${unfilled[0]}`);
 
-  return { systemInstruction: prompt, languageReminder, npc };
+  return { systemInstruction: prompt, languageReminder, openingLine: mission.openingLine, npc };
 }

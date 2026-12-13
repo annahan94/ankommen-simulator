@@ -90,6 +90,7 @@ export default function ConversationScreen() {
         const promptData: {
           systemInstruction?: string;
           voiceName?: string;
+          openingLine?: string;
         } = await promptRes.json();
         if (!tokenData.name || !promptData.systemInstruction) throw new Error('data missing');
         if (cancelled || attempt !== connectAttempt.current) return;
@@ -111,7 +112,7 @@ export default function ConversationScreen() {
               clearTimeout(timer);
               handedOff = true;
               sessionRef.current = session;
-              session?.triggerGreeting();
+              session?.triggerGreeting(promptData.openingLine ?? '');
               setNpc(npcPick);
               setPhase('active');
             },

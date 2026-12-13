@@ -7,10 +7,11 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'missionId required' });
   }
   try {
-    const { systemInstruction, languageReminder, npc } = buildNpcPrompt(missionId);
+    const { systemInstruction, languageReminder, openingLine, npc } = buildNpcPrompt(missionId);
     return res.json({
       systemInstruction,
       languageReminder,
+      openingLine,
       voiceName: npc.voice,
       npcRoleDe: npc.role.de,
       npcRoleEn: npc.role.en,
