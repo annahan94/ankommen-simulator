@@ -43,6 +43,7 @@ export class AudioPlayer {
     source.buffer = buffer;
     source.connect(this.ctx.destination);
     const startAt = Math.max(this.ctx.currentTime, this.nextStartTime);
+    console.log('[audio] queue', pcmBytes.length, 'B ctx:', this.ctx.state, 'start:', startAt.toFixed(3), 'now:', this.ctx.currentTime.toFixed(3));
     source.start(startAt);
     this.nextStartTime = startAt + buffer.duration;
   }

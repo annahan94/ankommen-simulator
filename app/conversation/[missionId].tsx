@@ -247,11 +247,12 @@ export default function ConversationScreen() {
     // Reset scheduling clock so replay audio starts from now, not from wherever
     // live NPC audio left nextStartTime (which could be seconds in the future).
     sharedPlayer.resetTime();
+    const totalBytes = audioBytes.reduce((n, c) => n + c.length, 0);
+    const durationMs = Math.max(500, (totalBytes / 2 / 24000) * 1000);
+    console.log('[audio] replay', bubbleId, 'chunks:', audioBytes.length, 'totalBytes:', totalBytes, 'durationMs:', Math.round(durationMs));
     for (const chunk of audioBytes) {
       sharedPlayer.queue(chunk); // empty chunks are silently skipped inside queue()
     }
-    const totalBytes = audioBytes.reduce((n, c) => n + c.length, 0);
-    const durationMs = Math.max(500, (totalBytes / 2 / 24000) * 1000);
     replayTimeoutRef.current = setTimeout(() => {
       setIsNpcPlaying(false);
       setPlayingBubbleId(null);
