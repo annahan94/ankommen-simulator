@@ -157,7 +157,7 @@ export class LiveSession {
     this.ws.send(
       JSON.stringify({
         clientContent: {
-          turns: [{ role: 'user', parts: [{ text: `Jetzt anfangen. Sage genau und nur diesen Satz, dann warte: „${openingLine}"` }] }],
+          turns: [{ role: 'user', parts: [{ text: `Jetzt anfangen. Sage genau und nur diesen Satz, dann warte: ${openingLine}` }] }],
           turnComplete: true,
         },
       }),
