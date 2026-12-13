@@ -155,13 +155,14 @@ export class LiveSession {
   triggerGreeting() {
     // 'Hallo?' triggered Gemini's greeting response, overriding the scripted
     // opening line. '.' caused no response (no language signal).
-    // 'Na?' is informal German ('So?' / 'Well?') — gives Gemini a German
+    // 'Na?' is ambiguous with English slang.
+    // 'Los.' is unambiguously German ('Go.') — gives Gemini a clear German
     // language signal without being a greeting, so it falls back to the
     // system instruction's ERSTER SATZ directive.
     this.ws.send(
       JSON.stringify({
         clientContent: {
-          turns: [{ role: 'user', parts: [{ text: 'Na?' }] }],
+          turns: [{ role: 'user', parts: [{ text: 'Los.' }] }],
           turnComplete: true,
         },
       }),
