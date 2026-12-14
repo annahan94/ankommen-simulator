@@ -44,6 +44,7 @@ export type Npc = {
   name: string;
   role: LocalisedText;
   voice: string;
+  gender?: 'male' | 'female';
   persona?: string;
 };
 
@@ -126,6 +127,7 @@ export type CatalogueNpcRow = {
   name: string;
   role: LocalisedText;
   voice: string;
+  gender?: 'male' | 'female';
 };
 
 export type CatalogueMissionTaskText = {

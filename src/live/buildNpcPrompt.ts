@@ -89,11 +89,13 @@ export function buildNpcPrompt(
     opening_line: mission.openingLine,
     example_flow: buildExampleFlow(missionId),
     required_topics: buildRequiredTopics(missionId),
+    gender_line: npc.gender === 'female' ? 'Du bist eine Frau.' : '',
     tasks_learning: tasksLearning,
     challenge_line: challengeLine,
   };
 
   let prompt = templateText.replace('{level_line}\n', '');
+  if (!replacements.gender_line) prompt = prompt.replace('{gender_line}\n', '');
   for (const [key, value] of Object.entries(replacements)) {
     prompt = prompt.replaceAll(`{${key}}`, value);
   }

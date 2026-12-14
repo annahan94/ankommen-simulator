@@ -4,41 +4,47 @@
     "locationId": "cafe",
     "name": "Antoine",
     "role": { "de": "der Barista", "en": "Barista" },
-    "voice": "Bodi"
+    "voice": "Bodi",
+    "gender": "male"
   },
   {
     "id": "cafe-laura",
     "locationId": "cafe",
     "name": "Laura",
     "role": { "de": "die Barista", "en": "Barista" },
-    "voice": "Kore"
+    "voice": "Kore",
+    "gender": "female"
   },
   {
     "id": "bakery-daniel",
     "locationId": "bakery",
     "name": "Daniel",
     "role": { "de": "der Verkäufer", "en": "Bakery assistant" },
-    "voice": "Orus"
+    "voice": "Orus",
+    "gender": "male"
   },
   {
     "id": "bakery-kim",
     "locationId": "bakery",
     "name": "Kim",
     "role": { "de": "die Verkäuferin", "en": "Bakery assistant" },
-    "voice": "Leda"
+    "voice": "Leda",
+    "gender": "female"
   },
   {
     "id": "spati-paul",
     "locationId": "spati",
     "name": "Paul",
     "role": { "de": "der Kassierer", "en": "Cashier" },
-    "voice": "Fenrir"
+    "voice": "Fenrir",
+    "gender": "male"
   },
   {
     "id": "spati-caro",
     "locationId": "spati",
     "name": "Caro",
     "role": { "de": "die Kassiererin", "en": "Cashier" },
-    "voice": "Aoede"
+    "voice": "Aoede",
+    "gender": "female"
   }
 ]
