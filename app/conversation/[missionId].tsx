@@ -495,46 +495,54 @@ export default function ConversationScreen() {
         </View>
       )}
 
-      <ScrollView ref={scrollViewRef} style={s.flex} contentContainerStyle={s.bubbleList}>
-        {allBubbles.map(b => {
-          const isNpc = b.speaker === 'npc';
-          if (isNpc) {
-            // This bubble is currently playing if it matches playingBubbleId (replay),
-            // or if isNpcPlaying and no replay is tracked (live Gemini audio on pending bubble)
-            const isThisPlaying =
-              isNpcPlaying &&
-              (b.id === playingBubbleId || (playingBubbleId === null && b.id === 'npc-pending'));
-            const hasAudio = !!(b.audioBytes && b.audioBytes.length > 0);
-            return (
-              <View key={b.id} style={s.npcBubbleRow}>
-                <View style={s.npcBubble}>
-                  <Text style={s.bubbleText}>{b.text}</Text>
+      <View style={s.contentArea}>
+        <ScrollView ref={scrollViewRef} style={s.flex} contentContainerStyle={s.bubbleList}>
+          {allBubbles.map(b => {
+            const isNpc = b.speaker === 'npc';
+            if (isNpc) {
+              // This bubble is currently playing if it matches playingBubbleId (replay),
+              // or if isNpcPlaying and no replay is tracked (live Gemini audio on pending bubble)
+              const isThisPlaying =
+                isNpcPlaying &&
+                (b.id === playingBubbleId || (playingBubbleId === null && b.id === 'npc-pending'));
+              const hasAudio = !!(b.audioBytes && b.audioBytes.length > 0);
+              return (
+                <View key={b.id} style={s.npcBubbleRow}>
+                  <View style={s.npcBubble}>
+                    <Text style={s.bubbleText}>{b.text}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={
+                      isThisPlaying
+                        ? stopNpcAudio
+                        : hasAudio
+                        ? () => replayBubble(b.id, b.audioBytes!)
+                        : undefined
+                    }
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={s.speakerBtn}
+                  >
+                    <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  onPress={
-                    isThisPlaying
-                      ? stopNpcAudio
-                      : hasAudio
-                      ? () => replayBubble(b.id, b.audioBytes!)
-                      : undefined
-                  }
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={s.speakerBtn}
-                >
-                  <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
-                </TouchableOpacity>
+              );
+            }
+            return (
+              <View key={b.id} style={s.learnerBubbleRow}>
+                <View style={s.learnerBubble}>
+                  <Text style={[s.bubbleText, s.learnerBubbleText]}>{b.text}</Text>
+                </View>
               </View>
             );
-          }
-          return (
-            <View key={b.id} style={s.learnerBubbleRow}>
-              <View style={s.learnerBubble}>
-                <Text style={[s.bubbleText, s.learnerBubbleText]}>{b.text}</Text>
-              </View>
-            </View>
-          );
-        })}
-      </ScrollView>
+          })}
+        </ScrollView>
+        <TasksSheet
+          open={taskSheetOpen}
+          onOpenChange={setTaskSheetOpen}
+          tasks={mission.tasks}
+          completedTaskIds={completedTaskIds}
+        />
+      </View>
 
       <View style={s.footer}>
         <View style={s.footerRow}>
@@ -558,12 +566,6 @@ export default function ConversationScreen() {
           </TouchableOpacity>
         </View>
       </View>
-      <TasksSheet
-        open={taskSheetOpen}
-        onOpenChange={setTaskSheetOpen}
-        tasks={mission.tasks}
-        completedTaskIds={completedTaskIds}
-      />
     </View>
   );
 }
@@ -626,4 +628,5 @@ const s = StyleSheet.create({
   missionBadgeTick: { backgroundColor: '#2e7d32' },
   missionBadgeSymbol: { color: '#fff', fontSize: 14, fontWeight: '700' },
   missionLabel: { fontSize: 10, color: '#555', marginTop: 3 },
+  contentArea: { flex: 1, position: 'relative' },
 });
