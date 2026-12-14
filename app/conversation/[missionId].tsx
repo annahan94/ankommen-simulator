@@ -188,6 +188,36 @@ export default function ConversationScreen() {
                     ...prev,
                     { id: `l-${Date.now()}`, speaker: 'learner', text: lText },
                   ]);
+                  setTaskSheetOpen(false);
+                  // Fire turn check immediately after learner line — faster than waiting for NPC
+                  const checkTranscript = transcriptRef.current;
+                  void (async () => {
+                    const state = missionStateRef.current;
+                    const openTasks = mission!.tasks.filter(t => !state.completedTaskIds.has(t.id));
+                    if (openTasks.length === 0) return;
+                    const openTasksStr = openTasks
+                      .map(t => `${t.id}: ${t.text.en ?? ''}`)
+                      .join('\n');
+                    const keyPhrasesStr = openTasks
+                      .map(t => {
+                        const pos = parseInt(t.id.split('-').pop() ?? '0', 10);
+                        const phrases = keyPhraseMap.get(pos) ?? [];
+                        return phrases.length ? `${t.id}: ${phrases.join(' / ')}` : null;
+                      })
+                      .filter((s): s is string => s !== null)
+                      .join('\n');
+                    const result = await checkTurn({
+                      learningLanguageName: 'German',
+                      npcRoleEn: npcRoleEnRef.current,
+                      transcript: checkTranscript,
+                      openTasks: openTasksStr,
+                      keyPhrases: keyPhrasesStr,
+                    });
+                    if (result) {
+                      applyTurnCheck(missionStateRef.current, result);
+                      setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
+                    }
+                  })();
                 }
               }
               sharedPlayer.queue(bytes);
@@ -217,37 +247,7 @@ export default function ConversationScreen() {
               }
               if (finalText.trim()) {
                 const npcText = finalText.trim();
-                // Update transcript ref before firing the check
-                const checkTranscript = transcriptRef.current + `N: ${npcText}`;
                 transcriptRef.current += `N: ${npcText}\n`;
-                // Fire turn check (warning 14: null result = refused, skip silently)
-                void (async () => {
-                  const state = missionStateRef.current;
-                  const openTasks = mission!.tasks.filter(t => !state.completedTaskIds.has(t.id));
-                  if (openTasks.length === 0) return;
-                  const openTasksStr = openTasks
-                    .map(t => `${t.id}: ${t.text.en ?? ''}`)
-                    .join('\n');
-                  const keyPhrasesStr = openTasks
-                    .map(t => {
-                      const pos = parseInt(t.id.split('-').pop() ?? '0', 10);
-                      const phrases = keyPhraseMap.get(pos) ?? [];
-                      return phrases.length ? `${t.id}: ${phrases.join(' / ')}` : null;
-                    })
-                    .filter((s): s is string => s !== null)
-                    .join('\n');
-                  const result = await checkTurn({
-                    learningLanguageName: 'German',
-                    npcRoleEn: npcRoleEnRef.current,
-                    transcript: checkTranscript,
-                    openTasks: openTasksStr,
-                    keyPhrases: keyPhrasesStr,
-                  });
-                  if (result) {
-                    applyTurnCheck(missionStateRef.current, result);
-                    setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
-                  }
-                })();
                 setBubbles(prev => [
                   ...prev,
                   { id: `n-${Date.now()}`, speaker: 'npc', text: npcText, audioBytes },
@@ -538,14 +538,18 @@ export default function ConversationScreen() {
 
       <View style={s.footer}>
         <View style={s.footerRow}>
-          <TouchableOpacity style={s.missionBtn} onPress={() => setTaskSheetOpen(true)}>
-            <View style={[s.missionBadge, showTick && s.missionBadgeTick]}>
-              <Text style={s.missionBadgeSymbol}>
-                {computeBadge(mission.tasks.length, completedTaskIds.size, showTick).kind === 'tick'
-                  ? '✓'
-                  : String(mission.tasks.length - completedTaskIds.size)}
-              </Text>
-            </View>
+          <TouchableOpacity style={s.missionBtn} onPress={() => setTaskSheetOpen(o => !o)}>
+            {(() => {
+              const allDone = mission.tasks.length > 0 && completedTaskIds.size >= mission.tasks.length;
+              const green = allDone || showTick;
+              return (
+                <View style={[s.missionBadge, green && s.missionBadgeTick]}>
+                  <Text style={s.missionBadgeSymbol}>
+                    {green ? '✓' : String(mission.tasks.length - completedTaskIds.size)}
+                  </Text>
+                </View>
+              );
+            })()}
             <Text style={s.missionLabel}>Mission</Text>
           </TouchableOpacity>
           <Button disabled style={s.footerSideBtn}>Hint</Button>
