@@ -12,6 +12,24 @@ type BuiltPrompt = {
   npc: Npc;
 };
 
+function stripArticle(role: string): string {
+  return role.replace(/^(der|die|das)\s+/i, '');
+}
+
+function buildRequiredTopics(missionId: string): string {
+  const turns = getTurnsForMission(missionId);
+  const excluded = new Set(['order', 'payment', 'goodbye', 'close']);
+  const seen = new Set<string>();
+  const topics: string[] = [];
+  for (const t of turns) {
+    if (t.ledBy === 'npc' && !excluded.has(t.slot.toLowerCase()) && !seen.has(t.slot.toLowerCase())) {
+      seen.add(t.slot.toLowerCase());
+      topics.push(t.slot);
+    }
+  }
+  return topics.map((topic, i) => `${i + 1}. ${topic}`).join('\n');
+}
+
 function buildExampleFlow(missionId: string): string {
   const turns = getTurnsForMission(missionId);
   return turns.map(t => {
@@ -74,6 +92,8 @@ export function buildNpcPrompt(
     regionalisms,
     opening_line: mission.openingLine,
     example_flow: buildExampleFlow(missionId),
+    required_topics: buildRequiredTopics(missionId),
+    npc_role_bare: stripArticle(npc.role.de ?? npc.role.en ?? ''),
     tasks_learning: tasksLearning,
     challenge_line: challengeLine,
   };
