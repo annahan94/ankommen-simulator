@@ -1,5 +1,7 @@
 import type { Npc, AppSettings } from '../data/types';
 import { getMissions, getNpcs, getLocations, getCities, getTurnsForMission } from '../data/load';
+import type { Challenge } from './topicTracker';
+import topicsRaw from '../data/topics.de.json';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -10,6 +12,17 @@ type BuiltPrompt = {
   languageReminder: string;
   openingLine: string;
   npc: Npc;
+  topics: string[];
+  register: string;
+  challenge: Challenge;
+};
+
+// Maps turn-slot lowercase → tracker key (only slots covered by topics.de.json)
+const SLOT_TO_TRACKER_KEY: Record<string, string> = {
+  'size': 'size',
+  'milk': 'milk',
+  'hot or iced': 'temp',
+  'here or takeaway': 'here',
 };
 
 const SLOT_NAME_DE: Record<string, string> = {
@@ -74,9 +87,17 @@ export function buildNpcPrompt(
 
   const drawChallenge = mission.challenges.length > 0 && rng() < CHALLENGE_PROBABILITY;
   let challengeLine: string;
+  let drawnChallenge: Challenge = null;
   if (drawChallenge) {
-    const challenge = mission.challenges[Math.floor(rng() * mission.challenges.length)];
-    challengeLine = `An einer passenden Stelle in diesem Gespräch baust du genau eine Komplikation ein (Beschreibung auf Englisch): ${challenge}. Sie darf das Anliegen deines Gegenübers nicht unmöglich machen. Biete eine vernünftige Alternative an.`;
+    const challengeText = mission.challenges[Math.floor(rng() * mission.challenges.length)];
+    challengeLine = `An einer passenden Stelle in diesem Gespräch baust du genau eine Komplikation ein (Beschreibung auf Englisch): ${challengeText}. Sie darf das Anliegen deines Gegenübers nicht unmöglich machen. Biete eine vernünftige Alternative an.`;
+    // Find the turn slot associated with this challenge text
+    const turns = getTurnsForMission(missionId);
+    const challengeTurn = turns.find(t => t.challenge === challengeText);
+    if (challengeTurn) {
+      const trackerKey = SLOT_TO_TRACKER_KEY[challengeTurn.slot.toLowerCase()];
+      if (trackerKey) drawnChallenge = { slot: trackerKey, text: challengeText };
+    }
   } else {
     challengeLine = `In diesem Gespräch gibt es keine Komplikation. Erfinde keine.`;
   }
@@ -125,5 +146,27 @@ export function buildNpcPrompt(
   const unfilled = prompt.match(/\{[a-z_]+\}/);
   if (unfilled) throw new Error(`Unfilled placeholder in NPC prompt: ${unfilled[0]}`);
 
-  return { systemInstruction: prompt, languageReminder, openingLine: mission.openingLine, npc };
+  // Derive ordered topic keys for this mission from NPC-led turns that map to a tracker key
+  const missionTurns = getTurnsForMission(missionId);
+  const seen = new Set<string>();
+  const topics: string[] = [];
+  for (const t of missionTurns) {
+    if (t.ledBy === 'npc') {
+      const key = SLOT_TO_TRACKER_KEY[t.slot.toLowerCase()];
+      if (key && !seen.has(key) && key in topicsRaw) {
+        seen.add(key);
+        topics.push(key);
+      }
+    }
+  }
+
+  return {
+    systemInstruction: prompt,
+    languageReminder,
+    openingLine: mission.openingLine,
+    npc,
+    topics,
+    register: location.register,
+    challenge: drawnChallenge,
+  };
 }

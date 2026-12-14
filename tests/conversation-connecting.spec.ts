@@ -8,6 +8,24 @@ const MOCK_NPC_PROMPT = {
   npcRoleEn: 'Barista',
 };
 
+const MOCK_NPC_PROMPT_WITH_TOPICS = {
+  ...MOCK_NPC_PROMPT,
+  topics: ['size', 'milk', 'temp', 'here'],
+  register: 'du',
+  challenge: null,
+};
+
+// Wraps MockWebSocket.prototype.send to capture outbound messages in window.__wsMessages
+function injectMessageCapture() {
+  (window as unknown as Record<string, unknown>).__wsMessages = [] as string[];
+  const proto = (window as unknown as Record<string, { prototype: { send: (d: string) => void } }>).WebSocket.prototype;
+  const orig = proto.send;
+  proto.send = function (data: string) {
+    ((window as unknown as Record<string, string[]>).__wsMessages).push(data);
+    orig.call(this, data);
+  };
+}
+
 const NPC_TURN_1 = 'Guten Tag! Was darf ich Ihnen bringen?';
 const LEARNER_TURN = 'Einen Kaffee bitte.';
 const NPC_TURN_2 = 'Gerne! Groß oder klein?';
@@ -61,13 +79,15 @@ function injectMocks() {
       }, 30);
     }
 
+    _learnerReplySent = false;
+
     send(data: string) {
       try {
         const msg = JSON.parse(data) as Record<string, unknown>;
-        const cc = msg.clientContent as Record<string, unknown> | undefined;
-        const turns = cc?.turns as Array<Record<string, unknown>> | undefined;
-        const hasPcm = turns?.[0]?.parts && JSON.stringify(turns[0].parts).includes('audio/pcm');
-        if (hasPcm) {
+        // Trigger learner reply on first realtimeInput.audio chunk of each turn.
+        const rt = msg.realtimeInput as Record<string, unknown> | undefined;
+        if (rt?.audio && !this._learnerReplySent) {
+          this._learnerReplySent = true;
           setTimeout(() => {
             this.onmessage?.(new MessageEvent('message', {
               data: JSON.stringify({
@@ -75,6 +95,7 @@ function injectMocks() {
               }),
             }));
             setTimeout(() => {
+              this._learnerReplySent = false; // reset for next turn
               this.onmessage?.(new MessageEvent('message', {
                 data: JSON.stringify({
                   serverContent: {
@@ -109,9 +130,9 @@ async function setup(
   await page.addInitScript(injectMocks);
 
   if (opts.blockToken) {
-    await page.route('**/api/live-token', route => route.abort());
+    await page.route('**/api/live-token**', route => route.abort());
   } else {
-    await page.route('**/api/live-token', route =>
+    await page.route('**/api/live-token**', route =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -190,8 +211,8 @@ test.describe('conversation — cafe-order-coffee', () => {
     await page.getByText('Start conversation').click();
     await expect(page.getByText('Connection failed')).toBeVisible({ timeout: 15000 });
 
-    await page.unroute('**/api/live-token');
-    await page.route('**/api/live-token', route =>
+    await page.unroute('**/api/live-token**');
+    await page.route('**/api/live-token**', route =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -215,6 +236,56 @@ test.describe('conversation — cafe-order-coffee', () => {
     await page.getByText('Not now').click();
 
     await expect(page.getByText('Order coffee')).toBeVisible({ timeout: 8000 });
+
+    await context.close();
+  });
+
+  test('steering: first learner turn sends note with Offene Themen, note never in bubble', async ({ browser }) => {
+    const context = await browser.newContext({ permissions: ['microphone'] });
+    const page = await context.newPage();
+
+    await page.addInitScript(injectMocks);
+    await page.addInitScript(injectMessageCapture);
+
+    await page.route('**/api/live-token**', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'mock-token-steer' }) }),
+    );
+    await page.route('**/api/npc-prompt**', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_NPC_PROMPT_WITH_TOPICS) }),
+    );
+
+    await page.goto('/mission/cafe-order-coffee');
+    await page.waitForSelector('text=Order coffee', { timeout: 15000 });
+    await page.getByText('Start conversation').click();
+
+    await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
+
+    await page.getByText('Speak').click();
+    await expect(page.getByText('■ Send')).toBeVisible({ timeout: 3000 });
+    await page.waitForTimeout(200);
+    await page.getByText('■ Send').click();
+
+    await expect(page.getByText(NPC_TURN_2)).toBeVisible({ timeout: 8000 });
+
+    // Find the first realtimeInput.audio message index
+    const messages: string[] = await page.evaluate(() => (window as unknown as Record<string, string[]>).__wsMessages);
+    const firstAudioIdx = messages.findIndex(m => {
+      try { return !!(JSON.parse(m) as Record<string, unknown>).realtimeInput; } catch { return false; }
+    });
+    expect(firstAudioIdx).toBeGreaterThan(0);
+
+    // There must be a clientContent note immediately before the audio
+    const noteMsg = messages.slice(0, firstAudioIdx).reverse().find(m => {
+      try { return !!(JSON.parse(m) as Record<string, unknown>).clientContent; } catch { return false; }
+    });
+    expect(noteMsg).toBeTruthy();
+    const noteText: string = (JSON.parse(noteMsg!) as { clientContent: { turns: Array<{ parts: Array<{ text: string }> }> } })
+      .clientContent.turns[0].parts[0].text;
+    expect(noteText).toContain('Offene Themen');
+
+    // Note text must never appear in any bubble
+    await expect(page.locator('text=Offene Themen')).not.toBeVisible();
+    await expect(page.locator('text=Regieanweisung')).not.toBeVisible();
 
     await context.close();
   });

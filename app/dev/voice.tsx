@@ -144,7 +144,6 @@ export default function VoiceTestScreen() {
     if (voiceStatus === 'ready' || voiceStatus === 'waiting') {
       try {
         await voiceRecorderRef.current.start();
-        session.activityStart();
         setVoiceStatus('recording');
         setLearnerTranscript('');
         setNpcTranscript('');
@@ -155,7 +154,6 @@ export default function VoiceTestScreen() {
     } else if (voiceStatus === 'recording') {
       const pcmBytes = voiceRecorderRef.current.stop();
       session.sendAudio(pcmBytes);
-      session.activityEnd();
       setVoiceStatus('waiting');
     }
   }

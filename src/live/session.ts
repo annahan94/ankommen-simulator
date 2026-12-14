@@ -58,7 +58,7 @@ export class LiveSession {
             },
             inputAudioTranscription: {},
             outputAudioTranscription: {},
-            realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
+            realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 1000 } },
           },
         }),
       );
@@ -124,29 +124,37 @@ export class LiveSession {
     );
   }
 
-  // Sends recorded 16kHz PCM audio as a user turn.
-  // Uses clientContent (not activityStart/activityEnd) because on gemini-4-live
-  // the activityEnd signal does not reliably trigger reply generation.
-  sendAudio(bytes: Uint8Array) {
-    this.ws.send(
-      JSON.stringify({
-        clientContent: {
-          turns: [{
-            role: 'user',
-            parts: [{ inlineData: { mimeType: 'audio/pcm;rate=16000', data: bytesToBase64(bytes) } }],
-          }],
-          turnComplete: true,
-        },
-      }),
-    );
-  }
-
-  activityStart() {
-    this.ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
-  }
-
-  activityEnd() {
-    this.ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+  // Sends recorded 16kHz PCM audio as a user turn via realtimeInput so the
+  // learner's words come back as inputTranscription. If a steering note is
+  // provided it is sent first as a hidden clientContent text turn
+  // (turnComplete: false) so the model sees it before the audio arrives.
+  sendAudio(bytes: Uint8Array, note?: string) {
+    if (note) {
+      this.ws.send(
+        JSON.stringify({
+          clientContent: {
+            turns: [{ role: 'user', parts: [{ text: note }] }],
+            turnComplete: false,
+          },
+        }),
+      );
+    }
+    // Append 1.7 s of silence (54 400 zero bytes at 16kHz PCM) so automatic
+    // speech detection reliably closes the turn without activityEnd.
+    const silence = new Uint8Array(54400);
+    const combined = new Uint8Array(bytes.length + silence.length);
+    combined.set(bytes);
+    combined.set(silence, bytes.length);
+    for (let i = 0; i < combined.length; i += 3200) {
+      const chunk = combined.subarray(i, Math.min(i + 3200, combined.length));
+      this.ws.send(
+        JSON.stringify({
+          realtimeInput: {
+            audio: { mimeType: 'audio/pcm;rate=16000', data: bytesToBase64(chunk) },
+          },
+        }),
+      );
+    }
   }
 
   // Sends the opening line explicitly so Gemini says it verbatim.

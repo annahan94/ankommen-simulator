@@ -1,0 +1,22 @@
+{
+  "size": {
+    "de": "Größe",
+    "ask": "größe|klein|mittel",
+    "named": "klein|mittel|groß"
+  },
+  "milk": {
+    "de": "Milch",
+    "ask": "milch|hafer|soja",
+    "named": "milch|hafer|soja|schwarz"
+  },
+  "temp": {
+    "de": "warm oder kalt",
+    "ask": "warm|kalt|heiß|\\beis\\b",
+    "named": "warm|heiß|kalt|\\beis\\b|iced"
+  },
+  "here": {
+    "de": "hier oder zum Mitnehmen",
+    "ask": "mitnehm|mitnimm|nimmst .*mit\\b|\\bhier\\b|hierbleib|unterwegs|to go",
+    "named": "mitnehmen|für hier|hier trinken|to go"
+  }
+}

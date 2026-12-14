@@ -5,12 +5,14 @@ const LIVE_MODEL = 'gemini-4-live';
 
 const MINT_URL = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
 
-export default async function handler(_req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     res.status(500).json({ error: 'server misconfigured' });
     return;
   }
+
+  const voiceName = typeof req.query.voiceName === 'string' ? req.query.voiceName : undefined;
 
   let mintRes: Response;
   try {
@@ -26,6 +28,11 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
           model: `models/${LIVE_MODEL}`,
           generationConfig: {
             responseModalities: ['AUDIO'],
+            ...(voiceName && {
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+              },
+            }),
           },
         },
       }),
