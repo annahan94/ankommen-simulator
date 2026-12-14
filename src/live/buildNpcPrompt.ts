@@ -81,7 +81,8 @@ export function buildNpcPrompt(
     challengeLine = `In diesem Gespräch gibt es keine Komplikation. Erfinde keine.`;
   }
 
-  const templatePath = path.join(__dirname, '..', 'prompts', 'npc.de.txt');
+  const lang = settings?.learningLanguage ?? 'de';
+  const templatePath = path.join(__dirname, '..', 'prompts', `npc.${lang}.txt`);
   const raw = fs.readFileSync(templatePath, 'utf-8');
   const separatorIdx = raw.lastIndexOf('\n---\n');
   const templateText = separatorIdx >= 0 ? raw.slice(0, separatorIdx) : raw;
@@ -102,9 +103,15 @@ export function buildNpcPrompt(
     opening_line: mission.openingLine,
     example_flow: buildExampleFlow(missionId),
     required_topics: buildRequiredTopics(missionId),
-    gender_line: npc.gender === 'female'
-      ? `Du bist eine Frau. Sprich von dir selbst immer als „${npc.role.de ?? npc.role.en ?? ''}" — niemals mit „der" davor.`
-      : '',
+    gender_line: (() => {
+      if (npc.gender !== 'female') return '';
+      const roleDe = npc.role.de ?? npc.role.en ?? '';
+      const roleWord = roleDe.split(' ').pop() ?? '';
+      // If the role word already encodes feminine gender (e.g. Verkäuferin, Kassiererin),
+      // no override is needed — the word form does the work.
+      if (/in$/i.test(roleWord)) return '';
+      return `Du bist eine Frau. Sprich von dir selbst immer als „${roleDe}" — niemals mit „der" davor.`;
+    })(),
     tasks_learning: tasksLearning,
     challenge_line: challengeLine,
   };
