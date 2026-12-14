@@ -14,6 +14,17 @@ export function createMissionState(): MissionState {
   };
 }
 
+export type BadgeState = { kind: 'count'; count: number } | { kind: 'tick' };
+
+export function computeBadge(
+  totalTasks: number,
+  completedCount: number,
+  showTick: boolean,
+): BadgeState {
+  if (showTick) return { kind: 'tick' };
+  return { kind: 'count', count: totalTasks - completedCount };
+}
+
 // Apply a turn-check result — ticks never go backwards.
 export function applyTurnCheck(state: MissionState, result: TurnCheckResult): void {
   for (const id of result.completedTaskIds) {

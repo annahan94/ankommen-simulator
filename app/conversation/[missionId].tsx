@@ -9,7 +9,8 @@ import type { Tracker } from '../../src/live/topicTracker';
 import type { Npc } from '../../src/data/types';
 import { selectNpc } from '../../src/live/selectNpc';
 import { checkTurn } from '../../src/gemini/client';
-import { createMissionState, applyTurnCheck, type MissionState } from '../../src/state/missionState';
+import { createMissionState, applyTurnCheck, computeBadge, type MissionState } from '../../src/state/missionState';
+import TasksSheet from '../../src/components/TasksSheet';
 import { LiveSession } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
@@ -40,6 +41,9 @@ export default function ConversationScreen() {
   const [playingBubbleId, setPlayingBubbleId] = useState<string | null>(null);
   const [learnerTranscript, setLearnerTranscript] = useState('');
   const [speakPhase, setSpeakPhase] = useState<SpeakPhase>('idle');
+  const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(new Set());
+  const [showTick, setShowTick] = useState(false);
+  const [taskSheetOpen, setTaskSheetOpen] = useState(false);
 
   // Refs
   const pendingNpcTextRef = useRef('');
@@ -59,6 +63,8 @@ export default function ConversationScreen() {
   const missionStateRef = useRef<MissionState>(createMissionState());
   const transcriptRef = useRef('');
   const npcRoleEnRef = useRef('');
+  const tickTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevCompletedCountRef = useRef(0);
 
   const mission = missions.find(m => m.id === missionId);
   const location = mission ? locations.find(l => l.id === mission.locationId) : null;
@@ -126,6 +132,10 @@ export default function ConversationScreen() {
         missionStateRef.current = createMissionState();
         transcriptRef.current = '';
         npcRoleEnRef.current = '';
+        setCompletedTaskIds(new Set());
+        setShowTick(false);
+        prevCompletedCountRef.current = 0;
+        if (tickTimeoutRef.current) clearTimeout(tickTimeoutRef.current);
 
         const keyPhraseMap = getKeyPhrasesForTasks(missionId ?? '');
 
@@ -233,7 +243,10 @@ export default function ConversationScreen() {
                     openTasks: openTasksStr,
                     keyPhrases: keyPhrasesStr,
                   });
-                  if (result) applyTurnCheck(missionStateRef.current, result);
+                  if (result) {
+                    applyTurnCheck(missionStateRef.current, result);
+                    setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
+                  }
                 })();
                 setBubbles(prev => [
                   ...prev,
@@ -286,12 +299,24 @@ export default function ConversationScreen() {
     scrollViewRef.current?.scrollToEnd({ animated: true });
   }, [bubbles, learnerTranscript, pendingNpcText]);
 
+  // Tick animation: flash green tick for 1.5s when a new task completes
+  useEffect(() => {
+    const count = completedTaskIds.size;
+    if (count > prevCompletedCountRef.current) {
+      prevCompletedCountRef.current = count;
+      setShowTick(true);
+      if (tickTimeoutRef.current) clearTimeout(tickTimeoutRef.current);
+      tickTimeoutRef.current = setTimeout(() => setShowTick(false), 1500);
+    }
+  }, [completedTaskIds]);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       sessionRef.current?.close();
       micRef.current?.stop();
       if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
+      if (tickTimeoutRef.current) clearTimeout(tickTimeoutRef.current);
     };
   }, []);
 
@@ -513,12 +538,28 @@ export default function ConversationScreen() {
 
       <View style={s.footer}>
         <View style={s.footerRow}>
+          <TouchableOpacity style={s.missionBtn} onPress={() => setTaskSheetOpen(true)}>
+            <View style={[s.missionBadge, showTick && s.missionBadgeTick]}>
+              <Text style={s.missionBadgeSymbol}>
+                {computeBadge(mission.tasks.length, completedTaskIds.size, showTick).kind === 'tick'
+                  ? '✓'
+                  : String(mission.tasks.length - completedTaskIds.size)}
+              </Text>
+            </View>
+            <Text style={s.missionLabel}>Mission</Text>
+          </TouchableOpacity>
           <Button disabled style={s.footerSideBtn}>Hint</Button>
           <TouchableOpacity style={s.speakBtn} onPress={handleSpeak}>
             <Text style={s.speakBtnText}>{speakLabel}</Text>
           </TouchableOpacity>
         </View>
       </View>
+      <TasksSheet
+        open={taskSheetOpen}
+        onOpenChange={setTaskSheetOpen}
+        tasks={mission.tasks}
+        completedTaskIds={completedTaskIds}
+      />
     </View>
   );
 }
@@ -572,4 +613,13 @@ const s = StyleSheet.create({
     paddingVertical: 14, alignItems: 'center',
   },
   speakBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  missionBtn: { alignItems: 'center', width: 56 },
+  missionBadge: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: '#1A1A1A',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  missionBadgeTick: { backgroundColor: '#2e7d32' },
+  missionBadgeSymbol: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  missionLabel: { fontSize: 10, color: '#555', marginTop: 3 },
 });
