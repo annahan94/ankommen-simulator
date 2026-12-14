@@ -44,6 +44,7 @@ export default function ConversationScreen() {
   const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(new Set());
   const [showTick, setShowTick] = useState(false);
   const [taskSheetOpen, setTaskSheetOpen] = useState(false);
+  const [npcSaidGoodbye, setNpcSaidGoodbye] = useState(false);
 
   // Refs
   const pendingNpcTextRef = useRef('');
@@ -134,6 +135,7 @@ export default function ConversationScreen() {
         npcRoleEnRef.current = '';
         setCompletedTaskIds(new Set());
         setShowTick(false);
+        setNpcSaidGoodbye(false);
         prevCompletedCountRef.current = 0;
         if (tickTimeoutRef.current) clearTimeout(tickTimeoutRef.current);
 
@@ -216,6 +218,7 @@ export default function ConversationScreen() {
                     if (result) {
                       applyTurnCheck(missionStateRef.current, result);
                       setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
+                      if (result.npcSaidGoodbye) setNpcSaidGoodbye(true);
                     }
                   })();
                 }
@@ -407,7 +410,12 @@ export default function ConversationScreen() {
     );
   }
 
-  const AppBar = ({ titleDe, titleEn }: { titleDe: string; titleEn: string }) => (
+  const AppBar = ({
+    titleDe, titleEn, showFinish, finishEmphasis, onFinish,
+  }: {
+    titleDe: string; titleEn: string;
+    showFinish?: boolean; finishEmphasis?: boolean; onFinish?: () => void;
+  }) => (
     <View style={s.appBar}>
       <TouchableOpacity
         onPress={() => {
@@ -422,6 +430,14 @@ export default function ConversationScreen() {
         <Text style={s.appBarDe}>{titleDe}</Text>
         <Text style={s.appBarEn}>{titleEn}</Text>
       </View>
+      {showFinish && (
+        <TouchableOpacity
+          onPress={onFinish}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={[s.finishBtn, finishEmphasis && s.finishBtnEmphasis]}>Finish</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 
@@ -485,6 +501,10 @@ export default function ConversationScreen() {
       <AppBar
         titleDe={`${location.name.de ?? ''}: ${mission.title.de}`}
         titleEn={`${location.name.en ?? ''}: ${mission.title.en}`}
+        showFinish={completedTaskIds.size > 0}
+        finishEmphasis={npcSaidGoodbye}
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        onFinish={() => router.push(`/debrief/${missionId}` as any)}
       />
       <View style={s.divider} />
 
@@ -611,6 +631,7 @@ const s = StyleSheet.create({
   footer: {
     paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc',
+    backgroundColor: '#fff',
   },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   footerSideBtn: { flex: 1 },
@@ -629,4 +650,6 @@ const s = StyleSheet.create({
   missionBadgeSymbol: { color: '#fff', fontSize: 14, fontWeight: '700' },
   missionLabel: { fontSize: 10, color: '#555', marginTop: 3 },
   contentArea: { flex: 1, position: 'relative' },
+  finishBtn: { fontSize: 15, fontWeight: '600', color: '#555' },
+  finishBtnEmphasis: { color: '#C62828' },
 });
