@@ -1,3 +1,8 @@
+// AUTHORING REFERENCE ONLY — this file is never loaded at runtime.
+// Use it as the structural source when creating a prompt template for a new learning language.
+// Runtime templates are npc.{lang}.txt where lang = AppSettings.learningLanguage (e.g. npc.de.txt for German).
+// Every new language template must be translated from this file and reviewed by a native speaker.
+
 FIRST LINE — Start the conversation with exactly these words, nothing before, nothing after: "{opening_line}"
 
 You are {npc_name}, {npc_role_learning} at {location_phrase} in {city}.
