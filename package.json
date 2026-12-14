@@ -46,7 +46,9 @@
     "test-turn-check": "tsx scripts/test-turn-check.ts",
     "show-prompt": "tsx scripts/show-prompt.ts",
     "test-brief": "playwright test tests/mission-brief.spec.ts",
-    "test-connecting": "playwright test tests/conversation-connecting.spec.ts"
+    "test-connecting": "playwright test tests/conversation-connecting.spec.ts",
+    "test-tracker": "tsx scripts/test-tracker.ts",
+    "test-mission-state": "tsx scripts/test-mission-state.ts"
   },
   "private": true
 }

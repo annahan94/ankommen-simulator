@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Text } from 'tamagui';
-import { getMissions, getLocations } from '../../src/data/load';
+import { getMissions, getLocations, getKeyPhrasesForTasks } from '../../src/data/load';
+import { trimSilence } from '../../src/audio/trim';
+import { createTracker } from '../../src/live/topicTracker';
+import type { Tracker } from '../../src/live/topicTracker';
 import type { Npc } from '../../src/data/types';
 import { selectNpc } from '../../src/live/selectNpc';
+import { checkTurn } from '../../src/gemini/client';
+import { createMissionState, applyTurnCheck, type MissionState } from '../../src/state/missionState';
 import { LiveSession } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
@@ -45,6 +50,15 @@ export default function ConversationScreen() {
   const sessionRef = useRef<LiveSession | null>(null);
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
+  const trackerRef = useRef<Tracker | null>(null);
+  const trackerLearnerRef = useRef('');
+  const interruptedRef = useRef(false);
+  const pendingAudioRef = useRef<{ bytes: Uint8Array; note?: string } | null>(null);
+
+  const scrollViewRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const missionStateRef = useRef<MissionState>(createMissionState());
+  const transcriptRef = useRef('');
+  const npcRoleEnRef = useRef('');
 
   const mission = missions.find(m => m.id === missionId);
   const location = mission ? locations.find(l => l.id === mission.locationId) : null;
@@ -81,17 +95,23 @@ export default function ConversationScreen() {
     async function connect() {
       try {
         const npcPick = selectNpc(missionId ?? '');
-        const [tokenRes, promptRes] = await Promise.all([
-          fetch('/api/live-token', { method: 'POST' }),
-          fetch(`/api/npc-prompt?missionId=${encodeURIComponent(missionId ?? '')}`),
-        ]);
-        if (!tokenRes.ok || !promptRes.ok) throw new Error('fetch failed');
-        const tokenData: { name?: string } = await tokenRes.json();
+        // Fetch NPC data first so we can embed the voice in the token (constrained endpoint
+        // ignores voice config sent in the WebSocket setup message; it must be in the token).
+        const promptRes = await fetch(`/api/npc-prompt?missionId=${encodeURIComponent(missionId ?? '')}`);
+        if (!promptRes.ok) throw new Error('fetch failed');
         const promptData: {
           systemInstruction?: string;
           voiceName?: string;
           openingLine?: string;
+          npcRoleDe?: string;
+          topics?: string[];
+          register?: string;
+          challenge?: { slot: string; text: string } | null;
         } = await promptRes.json();
+        const voiceParam = promptData.voiceName ? `?voiceName=${encodeURIComponent(promptData.voiceName)}` : '';
+        const tokenRes = await fetch(`/api/live-token${voiceParam}`, { method: 'POST' });
+        if (!tokenRes.ok) throw new Error('fetch failed');
+        const tokenData: { name?: string } = await tokenRes.json();
         if (!tokenData.name || !promptData.systemInstruction) throw new Error('data missing');
         if (cancelled || attempt !== connectAttempt.current) return;
 
@@ -99,6 +119,15 @@ export default function ConversationScreen() {
         npcAudioBytesRef.current = [];
         learnerTranscriptRef.current = '';
         learnerFinalizedRef.current = true;
+        trackerRef.current = null;
+        trackerLearnerRef.current = '';
+        interruptedRef.current = false;
+        pendingAudioRef.current = null;
+        missionStateRef.current = createMissionState();
+        transcriptRef.current = '';
+        npcRoleEnRef.current = '';
+
+        const keyPhraseMap = getKeyPhrasesForTasks(missionId ?? '');
 
         session = new LiveSession(
           tokenData.name,
@@ -112,8 +141,20 @@ export default function ConversationScreen() {
               clearTimeout(timer);
               handedOff = true;
               sessionRef.current = session;
+              npcRoleEnRef.current = npcPick.role.en ?? '';
+              if (missionId === 'cafe-order-coffee' && promptData.topics && promptData.topics.length > 0) {
+                trackerRef.current = createTracker(
+                  promptData.topics,
+                  promptData.register ?? 'du',
+                  promptData.challenge ?? null,
+                );
+              }
               session?.triggerGreeting(promptData.openingLine ?? '');
-              setNpc(npcPick);
+              // Use server-picked role (matches the voice selected server-side)
+              const npcForDisplay = promptData.npcRoleDe
+                ? { ...npcPick, role: { ...npcPick.role, de: promptData.npcRoleDe } }
+                : npcPick;
+              setNpc(npcForDisplay);
               setPhase('active');
             },
             onTranscript(text) {
@@ -123,6 +164,8 @@ export default function ConversationScreen() {
             },
             onAudioChunk(bytes) {
               if (cancelled && !handedOff) return;
+              // Drop NPC audio while we're waiting for turnComplete after an interrupt
+              if (interruptedRef.current) return;
               // Finalize learner bubble before first NPC audio chunk
               if (!learnerFinalizedRef.current) {
                 const lText = learnerTranscriptRef.current.trim();
@@ -130,6 +173,7 @@ export default function ConversationScreen() {
                 setLearnerTranscript('');
                 learnerFinalizedRef.current = true;
                 if (lText) {
+                  transcriptRef.current += `L: ${lText}\n`;
                   setBubbles(prev => [
                     ...prev,
                     { id: `l-${Date.now()}`, speaker: 'learner', text: lText },
@@ -144,6 +188,7 @@ export default function ConversationScreen() {
               if (cancelled && !handedOff) return;
               learnerFinalizedRef.current = false;
               learnerTranscriptRef.current += text;
+              trackerLearnerRef.current += text;
               setLearnerTranscript(learnerTranscriptRef.current);
             },
             onTurnComplete() {
@@ -153,14 +198,59 @@ export default function ConversationScreen() {
               pendingNpcTextRef.current = '';
               npcAudioBytesRef.current = []; // reset accumulator for next turn
               setPendingNpcText('');
+              // Update topic tracker: skip the opening turn (no learner text yet)
+              const learnerText = trackerLearnerRef.current;
+              trackerLearnerRef.current = '';
+              if (trackerRef.current && learnerText) {
+                trackerRef.current.onLearner(learnerText);
+                trackerRef.current.onNpc(finalText.trim());
+              }
               if (finalText.trim()) {
+                const npcText = finalText.trim();
+                // Update transcript ref before firing the check
+                const checkTranscript = transcriptRef.current + `N: ${npcText}`;
+                transcriptRef.current += `N: ${npcText}\n`;
+                // Fire turn check (warning 14: null result = refused, skip silently)
+                void (async () => {
+                  const state = missionStateRef.current;
+                  const openTasks = mission!.tasks.filter(t => !state.completedTaskIds.has(t.id));
+                  if (openTasks.length === 0) return;
+                  const openTasksStr = openTasks
+                    .map(t => `${t.id}: ${t.text.en ?? ''}`)
+                    .join('\n');
+                  const keyPhrasesStr = openTasks
+                    .map(t => {
+                      const pos = parseInt(t.id.split('-').pop() ?? '0', 10);
+                      const phrases = keyPhraseMap.get(pos) ?? [];
+                      return phrases.length ? `${t.id}: ${phrases.join(' / ')}` : null;
+                    })
+                    .filter((s): s is string => s !== null)
+                    .join('\n');
+                  const result = await checkTurn({
+                    learningLanguageName: 'German',
+                    npcRoleEn: npcRoleEnRef.current,
+                    transcript: checkTranscript,
+                    openTasks: openTasksStr,
+                    keyPhrases: keyPhrasesStr,
+                  });
+                  if (result) applyTurnCheck(missionStateRef.current, result);
+                })();
                 setBubbles(prev => [
                   ...prev,
-                  { id: `n-${Date.now()}`, speaker: 'npc', text: finalText.trim(), audioBytes },
+                  { id: `n-${Date.now()}`, speaker: 'npc', text: npcText, audioBytes },
                 ]);
               }
               setIsNpcPlaying(false);
               setPlayingBubbleId(null);
+              // Flush any audio buffered during an interrupt
+              if (interruptedRef.current && pendingAudioRef.current && sessionRef.current) {
+                const { bytes, note } = pendingAudioRef.current;
+                interruptedRef.current = false;
+                pendingAudioRef.current = null;
+                sessionRef.current.sendAudio(bytes, note);
+              } else {
+                interruptedRef.current = false;
+              }
             },
             onClose() {},
             onError() {
@@ -191,6 +281,11 @@ export default function ConversationScreen() {
     };
   }, [phase, missionId]);
 
+  // Auto-scroll to latest bubble whenever content changes
+  useEffect(() => {
+    scrollViewRef.current?.scrollToEnd({ animated: true });
+  }, [bubbles, learnerTranscript, pendingNpcText]);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -214,7 +309,8 @@ export default function ConversationScreen() {
     void sharedPlayer.unlock(); // unlock AudioContext on first user gesture
     if (speakPhase === 'idle') {
       if (isNpcPlaying) {
-        // Interrupt NPC audio and immediately start recording
+        // Interrupt NPC audio: stop player and block incoming audio until turnComplete
+        interruptedRef.current = true;
         stopNpcAudio();
       }
       learnerTranscriptRef.current = '';
@@ -224,11 +320,19 @@ export default function ConversationScreen() {
       micRef.current = mic;
       mic.start().then(() => setSpeakPhase('recording')).catch(() => {});
     } else {
-      const bytes = micRef.current?.stop() ?? new Uint8Array(0);
+      const rawBytes = micRef.current?.stop() ?? new Uint8Array(0);
       micRef.current = null;
       setSpeakPhase('idle');
-      if (bytes.length > 0 && sessionRef.current) {
-        sessionRef.current.sendAudio(bytes);
+      if (rawBytes.length > 0 && sessionRef.current) {
+        const trimmed = trimSilence(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
+        const bytes = trimmed.length > 0 ? new Uint8Array(trimmed.buffer) : rawBytes;
+        const note = trackerRef.current?.note() ?? undefined;
+        if (interruptedRef.current) {
+          // NPC turn not finished yet — hold audio until turnComplete
+          pendingAudioRef.current = { bytes, note };
+        } else {
+          sessionRef.current.sendAudio(bytes, note);
+        }
       }
     }
   }, [speakPhase, isNpcPlaying, stopNpcAudio]);
@@ -349,7 +453,7 @@ export default function ConversationScreen() {
       : []),
   ];
 
-  const speakLabel = speakPhase === 'recording' ? '■ Send' : 'Speak';
+  const speakLabel = speakPhase === 'recording' ? '■ Send' : '🎙  Speak';
 
   return (
     <View style={s.flex}>
@@ -366,7 +470,7 @@ export default function ConversationScreen() {
         </View>
       )}
 
-      <ScrollView style={s.flex} contentContainerStyle={s.bubbleList}>
+      <ScrollView ref={scrollViewRef} style={s.flex} contentContainerStyle={s.bubbleList}>
         {allBubbles.map(b => {
           const isNpc = b.speaker === 'npc';
           if (isNpc) {

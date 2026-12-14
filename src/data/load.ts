@@ -22,6 +22,19 @@ export function getNpcs(): Npc[] {
   return npcs as Npc[];
 }
 
+// Returns key phrases for each task (1-indexed), keyed by taskIndex.
+// Used to build the keyPhrases string for the turn check.
+export function getKeyPhrasesForTasks(missionId: string): Map<number, string[]> {
+  const result = new Map<number, string[]>();
+  for (const v of vocab) {
+    if (v.missionId !== missionId || v.type !== 'key phrase' || v.forTask === null) continue;
+    const taskIndex = v.forTask as number;
+    if (!result.has(taskIndex)) result.set(taskIndex, []);
+    result.get(taskIndex)!.push((v.text as { de?: string }).de ?? '');
+  }
+  return result;
+}
+
 export function getTurnsForMission(missionId: string): CatalogueTurnRow[] {
   return allTurns
     .filter(t => t.missionId === missionId)
