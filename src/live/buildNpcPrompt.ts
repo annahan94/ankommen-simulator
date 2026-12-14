@@ -12,6 +12,18 @@ type BuiltPrompt = {
   npc: Npc;
 };
 
+const SLOT_NAME_DE: Record<string, string> = {
+  'size': 'Größe',
+  'milk': 'Milch',
+  'hot or iced': 'Temperatur (warm oder kalt)',
+  'here or takeaway': 'Mitnahme (hier oder zum Mitnehmen)',
+  'filling': 'Füllung',
+  'bread type': 'Brotsorte',
+  'quantity': 'Anzahl',
+  'payment': 'Zahlung',
+  'goodbye': 'Verabschiedung',
+};
+
 function buildRequiredTopics(missionId: string): string {
   const turns = getTurnsForMission(missionId);
   const excluded = new Set(['order', 'payment', 'goodbye', 'close']);
@@ -20,7 +32,8 @@ function buildRequiredTopics(missionId: string): string {
   for (const t of turns) {
     if (t.ledBy === 'npc' && !excluded.has(t.slot.toLowerCase()) && !seen.has(t.slot.toLowerCase())) {
       seen.add(t.slot.toLowerCase());
-      topics.push(t.slot);
+      const nameDe = SLOT_NAME_DE[t.slot.toLowerCase()] ?? t.slot;
+      topics.push(nameDe);
     }
   }
   return topics.map((topic, i) => `${i + 1}. ${topic}`).join('\n');
@@ -89,7 +102,9 @@ export function buildNpcPrompt(
     opening_line: mission.openingLine,
     example_flow: buildExampleFlow(missionId),
     required_topics: buildRequiredTopics(missionId),
-    gender_line: npc.gender === 'female' ? 'Du bist eine Frau.' : '',
+    gender_line: npc.gender === 'female'
+      ? `Du bist eine Frau. Sprich von dir selbst immer als „${npc.role.de ?? npc.role.en ?? ''}" — niemals mit „der" davor.`
+      : '',
     tasks_learning: tasksLearning,
     challenge_line: challengeLine,
   };
