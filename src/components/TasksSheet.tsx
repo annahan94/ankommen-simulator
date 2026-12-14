@@ -17,7 +17,6 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
       snapPoints={[70]}
       dismissOnSnapToBottom
     >
-      <Sheet.Overlay />
       <Sheet.Handle />
       <Sheet.Container>
         <Sheet.ScrollView>
