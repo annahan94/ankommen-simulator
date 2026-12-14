@@ -12,10 +12,6 @@ type BuiltPrompt = {
   npc: Npc;
 };
 
-function stripArticle(role: string): string {
-  return role.replace(/^(der|die|das)\s+/i, '');
-}
-
 function buildRequiredTopics(missionId: string): string {
   const turns = getTurnsForMission(missionId);
   const excluded = new Set(['order', 'payment', 'goodbye', 'close']);
@@ -93,7 +89,6 @@ export function buildNpcPrompt(
     opening_line: mission.openingLine,
     example_flow: buildExampleFlow(missionId),
     required_topics: buildRequiredTopics(missionId),
-    npc_role_bare: stripArticle(npc.role.de ?? npc.role.en ?? ''),
     tasks_learning: tasksLearning,
     challenge_line: challengeLine,
   };
