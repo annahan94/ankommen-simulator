@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text } from 'tamagui';
 import { fetchDebrief } from '../../src/gemini/client';
@@ -41,6 +41,62 @@ function cleanText(text: string): string {
   return text.replace(/\s*—\s*/g, ', ');
 }
 
+const WORDS_SHEET_HEIGHT = 360;
+
+function WordsSheet({
+  open,
+  onClose,
+  words,
+}: {
+  open: boolean;
+  onClose: () => void;
+  words: Array<{ learning: string; translation: string }>;
+}) {
+  const translateY = useRef(new Animated.Value(WORDS_SHEET_HEIGHT)).current;
+  const overlayOpacity = useRef(new Animated.Value(0)).current;
+  const sheetOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(translateY, { toValue: open ? 0 : WORDS_SHEET_HEIGHT, duration: 280, useNativeDriver: true }),
+      Animated.timing(overlayOpacity, { toValue: open ? 0.5 : 0, duration: 280, useNativeDriver: true }),
+      Animated.timing(sheetOpacity, { toValue: open ? 1 : 0, duration: 280, useNativeDriver: true }),
+    ]).start();
+  }, [open]);
+
+  return (
+    <>
+      <Animated.View
+        pointerEvents={open ? 'auto' : 'none'}
+        style={[StyleSheet.absoluteFill, ws.overlay, { opacity: overlayOpacity }]}
+        testID={open ? 'words-sheet-overlay' : undefined}
+      >
+        <TouchableOpacity style={ws.overlayTouch} onPress={onClose} />
+      </Animated.View>
+      <Animated.View
+        pointerEvents={open ? 'auto' : 'none'}
+        style={[ws.sheet, { transform: [{ translateY }], opacity: sheetOpacity }]}
+        testID="words-sheet"
+      >
+        <View style={ws.handleBar}><View style={ws.handle} /></View>
+        <Text style={ws.sheetTitle}>Words and phrases practised</Text>
+        <ScrollView contentContainerStyle={ws.list}>
+          {words.map((w, i) => (
+            <View key={i} style={[ws.row, i < words.length - 1 && ws.rowBorder]}>
+              <View style={ws.textBlock}>
+                <Text style={ws.de}>{w.learning}</Text>
+                <Text style={ws.en}>{w.translation}</Text>
+              </View>
+              {/* Speaker icon: disabled until tier 3 */}
+              <Text style={ws.speaker}>🔇</Text>
+            </View>
+          ))}
+        </ScrollView>
+      </Animated.View>
+    </>
+  );
+}
+
 function AccordionPanel({
   title,
   isOpen,
@@ -71,6 +127,8 @@ export default function DebriefScreen() {
   const [result, setResult] = useState<DebriefResult | null>(null);
   const [store, setStore] = useState<DebriefStore | null>(null);
   const [openIndex, setOpenIndex] = useState(0);
+  const [wordsSheetOpen, setWordsSheetOpen] = useState(false);
+  const [wordsSheetMounted, setWordsSheetMounted] = useState(false);
   const calledRef = useRef(false);
 
   function call(s: DebriefStore) {
@@ -130,7 +188,7 @@ export default function DebriefScreen() {
       {/* App bar */}
       <View style={s.appBar}>
         <TouchableOpacity
-          onPress={() => router.replace('/' as any)}
+          onPress={() => router.replace(`/mission/${missionId}` as any)}
           style={s.appBarBtn}
           testID="debrief-close"
         >
@@ -167,12 +225,17 @@ export default function DebriefScreen() {
             <Text style={s.gridValue} testID="debrief-tasks">{completedTaskCount}/{totalTaskCount}</Text>
             <Text style={s.gridLabel}>Tasks completed</Text>
           </View>
-          <View style={s.gridCell}>
+          <TouchableOpacity
+            style={s.gridCell}
+            onPress={result.wordsPractised.length > 0 ? () => { setWordsSheetMounted(true); setWordsSheetOpen(true); } : undefined}
+            disabled={result.wordsPractised.length === 0}
+            testID="debrief-words-cell"
+          >
             <Text style={s.gridValue} testID="debrief-words">{result.wordsPractised.length}</Text>
             <Text style={s.gridLabel}>
               Words practised{result.wordsPractised.length > 0 ? '  ›' : ''}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Accordions */}
@@ -222,7 +285,7 @@ export default function DebriefScreen() {
           })}
         </View>
 
-        {/* Practise more */}
+        {/* Practise more — temp: goes to mission brief until stage 3 builds missions list */}
         <View style={s.footer}>
           <TouchableOpacity
             style={s.practiseBtn}
@@ -233,6 +296,15 @@ export default function DebriefScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Words sheet — lazy mount: only added to DOM once first opened */}
+      {wordsSheetMounted && (
+        <WordsSheet
+          open={wordsSheetOpen}
+          onClose={() => setWordsSheetOpen(false)}
+          words={result.wordsPractised}
+        />
+      )}
     </View>
   );
 }
@@ -318,4 +390,30 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   practiseBtnLabel: { fontSize: 16, fontWeight: '500', color: '#1a1a1a' },
+});
+
+const ws = StyleSheet.create({
+  overlay: { backgroundColor: '#000' },
+  overlayTouch: { flex: 1 },
+  sheet: {
+    position: 'absolute',
+    left: 0, right: 0, bottom: 0,
+    height: WORDS_SHEET_HEIGHT,
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 16, borderTopRightRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.12, shadowRadius: 8,
+    elevation: 8,
+  },
+  handleBar: { alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
+  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#ccc' },
+  sheetTitle: { fontSize: 15, fontWeight: '600', color: '#1a1a1a', paddingHorizontal: 16, paddingBottom: 12 },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e0e0e0' },
+  textBlock: { flex: 1, gap: 2 },
+  de: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
+  en: { fontSize: 13, color: '#666' },
+  speaker: { fontSize: 18, opacity: 0.3, marginLeft: 8 },
 });
