@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Text } from 'tamagui';
-import { getMissions, getLocations, getKeyPhrasesForTasks } from '../../src/data/load';
+import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString } from '../../src/data/load';
+import { setDebriefParams } from '../../src/state/debriefData';
 import { trimSilence } from '../../src/audio/trim';
 import { createTracker } from '../../src/live/topicTracker';
 import type { Tracker } from '../../src/live/topicTracker';
@@ -58,6 +59,7 @@ export default function ConversationScreen() {
   const npcSaidGoodbyeRef = useRef(false);
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
+  const challengeTextRef = useRef<string>('none');
   const trackerRef = useRef<Tracker | null>(null);
   const trackerLearnerRef = useRef('');
   const interruptedRef = useRef(false);
@@ -126,6 +128,7 @@ export default function ConversationScreen() {
         if (!tokenData.name || !promptData.systemInstruction) throw new Error('data missing');
         if (cancelled || attempt !== connectAttempt.current) return;
 
+        challengeTextRef.current = promptData.challenge?.text ?? 'none';
         pendingNpcTextRef.current = '';
         npcAudioBytesRef.current = [];
         learnerTranscriptRef.current = '';
@@ -550,7 +553,22 @@ export default function ConversationScreen() {
         showFinish={completedTaskIds.size > 0}
         finishEmphasis={npcSaidGoodbye}
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        onFinish={() => router.push(`/debrief/${missionId}` as any)}
+        onFinish={() => {
+          const addressForm = location.register === 'du' ? 'the informal "du"' : 'the formal "Sie"';
+          setDebriefParams({
+            learningLanguageName: 'German',
+            translationLanguageName: 'British English',
+            locationEn: location.name.en ?? 'location',
+            city: 'Berlin',
+            npcRoleEn: npcRoleEnRef.current,
+            addressForm,
+            missionTitle: mission.title.en ?? '',
+            transcript: transcriptRef.current,
+            vocab: getVocabString(missionId),
+            challengeOrNone: challengeTextRef.current,
+          });
+          router.push(`/debrief/${missionId}` as any);
+        }}
       />
       <View style={s.divider} />
 

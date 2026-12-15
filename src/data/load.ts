@@ -41,6 +41,14 @@ export function getTurnsForMission(missionId: string): CatalogueTurnRow[] {
     .sort((a, b) => a.turn - b.turn) as CatalogueTurnRow[];
 }
 
+export function getVocabString(missionId: string): string {
+  return (vocab as Array<{ missionId: string; text: { de?: string; en?: string } }>)
+    .filter(v => v.missionId === missionId)
+    .map(v => `${v.text.de ?? ''} = ${v.text.en ?? ''}`)
+    .filter(s => s !== ' = ')
+    .join('\n');
+}
+
 export function getMissions(): Mission[] {
   const locationMap = new Map(locations.map(l => [l.id, l]));
 
