@@ -1,28 +1,55 @@
 import type { DebriefParams } from '../gemini/client';
 
-const SESSION_KEY = 'debrief-params';
-let _params: DebriefParams | null = null;
+export type DebriefStore = {
+  params: DebriefParams;
+  completedTaskCount: number;
+  totalTaskCount: number;
+  locationDe: string;
+  locationEn: string;
+  missionTitleDe: string;
+  missionTitleEn: string;
+};
 
-export function setDebriefParams(params: DebriefParams): void {
-  _params = params;
+const SESSION_KEY = 'debrief-store';
+let _store: DebriefStore | null = null;
+
+export function setDebriefStore(store: DebriefStore): void {
+  _store = store;
   if (typeof window !== 'undefined') {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(params));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(store));
   }
 }
 
-export function getDebriefParams(): DebriefParams | null {
-  if (_params) return _params;
+export function getDebriefStore(): DebriefStore | null {
+  if (_store) return _store;
   if (typeof window !== 'undefined') {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (raw) {
-      try { _params = JSON.parse(raw) as DebriefParams; } catch { /* ignore */ }
-      return _params;
+      try { _store = JSON.parse(raw) as DebriefStore; } catch { /* ignore */ }
+      return _store;
     }
   }
   return null;
 }
 
-export function clearDebriefParams(): void {
-  _params = null;
+export function clearDebriefStore(): void {
+  _store = null;
   if (typeof window !== 'undefined') sessionStorage.removeItem(SESSION_KEY);
+}
+
+// Keep old key name in sync so tests that inject 'debrief-params' still work.
+export function getDebriefParams(): DebriefStore['params'] | null {
+  const store = getDebriefStore();
+  if (store) return store.params;
+  // Backwards-compat: read legacy key written by older tests.
+  if (typeof window !== 'undefined') {
+    const raw = sessionStorage.getItem('debrief-params');
+    if (raw) {
+      try {
+        const params = JSON.parse(raw) as DebriefStore['params'];
+        return params;
+      } catch { /* ignore */ }
+    }
+  }
+  return null;
 }

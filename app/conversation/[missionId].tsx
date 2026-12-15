@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } fro
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Text } from 'tamagui';
 import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString } from '../../src/data/load';
-import { setDebriefParams } from '../../src/state/debriefData';
+import { setDebriefStore } from '../../src/state/debriefData';
 import { trimSilence } from '../../src/audio/trim';
 import { createTracker } from '../../src/live/topicTracker';
 import type { Tracker } from '../../src/live/topicTracker';
@@ -555,17 +555,25 @@ export default function ConversationScreen() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onFinish={() => {
           const addressForm = location.register === 'du' ? 'the informal "du"' : 'the formal "Sie"';
-          setDebriefParams({
-            learningLanguageName: 'German',
-            translationLanguageName: 'British English',
-            locationEn: location.name.en ?? 'location',
-            city: 'Berlin',
-            npcRoleEn: npcRoleEnRef.current,
-            addressForm,
-            missionTitle: mission.title.en ?? '',
-            transcript: transcriptRef.current,
-            vocab: getVocabString(missionId),
-            challengeOrNone: challengeTextRef.current,
+          setDebriefStore({
+            params: {
+              learningLanguageName: 'German',
+              translationLanguageName: 'British English',
+              locationEn: location.name.en ?? 'location',
+              city: 'Berlin',
+              npcRoleEn: npcRoleEnRef.current,
+              addressForm,
+              missionTitle: mission.title.en ?? '',
+              transcript: transcriptRef.current,
+              vocab: getVocabString(missionId),
+              challengeOrNone: challengeTextRef.current,
+            },
+            completedTaskCount: completedTaskIds.size,
+            totalTaskCount: mission.tasks.length,
+            locationDe: location.name.de ?? '',
+            locationEn: location.name.en ?? '',
+            missionTitleDe: mission.title.de ?? '',
+            missionTitleEn: mission.title.en ?? '',
           });
           router.push(`/debrief/${missionId}` as any);
         }}
