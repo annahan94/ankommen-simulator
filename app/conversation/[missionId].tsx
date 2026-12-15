@@ -53,6 +53,8 @@ export default function ConversationScreen() {
   const learnerFinalizedRef = useRef(true);
   const replayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef<LiveSession | null>(null);
+  const languageReminderRef = useRef('');
+  const languageReminderSentRef = useRef(false);
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
   const trackerRef = useRef<Tracker | null>(null);
@@ -114,6 +116,7 @@ export default function ConversationScreen() {
           topics?: string[];
           register?: string;
           challenge?: { slot: string; text: string } | null;
+          languageReminder?: string;
         } = await promptRes.json();
         const voiceParam = promptData.voiceName ? `?voiceName=${encodeURIComponent(promptData.voiceName)}` : '';
         const tokenRes = await fetch(`/api/live-token${voiceParam}`, { method: 'POST' });
@@ -131,6 +134,8 @@ export default function ConversationScreen() {
         interruptedRef.current = false;
         pendingAudioRef.current = null;
         missionStateRef.current = createMissionState();
+        languageReminderRef.current = promptData.languageReminder ?? '';
+        languageReminderSentRef.current = false;
         transcriptRef.current = '';
         npcRoleEnRef.current = '';
         setCompletedTaskIds(new Set());
@@ -219,6 +224,10 @@ export default function ConversationScreen() {
                       applyTurnCheck(missionStateRef.current, result);
                       setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
                       if (result.npcSaidGoodbye) setNpcSaidGoodbye(true);
+                      if (!result.npcLanguageOk && !languageReminderSentRef.current && languageReminderRef.current && sessionRef.current) {
+                        languageReminderSentRef.current = true;
+                        sessionRef.current.sendText(languageReminderRef.current);
+                      }
                     }
                   })();
                 }
@@ -236,6 +245,7 @@ export default function ConversationScreen() {
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
+              languageReminderSentRef.current = false;
               const finalText = pendingNpcTextRef.current;
               const audioBytes = [...npcAudioBytesRef.current]; // snapshot for this bubble
               pendingNpcTextRef.current = '';
