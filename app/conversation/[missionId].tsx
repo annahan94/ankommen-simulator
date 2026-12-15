@@ -203,7 +203,7 @@ export default function ConversationScreen() {
               handedOff = true;
               sessionRef.current = session;
               npcRoleEnRef.current = npcPick.role.en ?? '';
-              if (missionId === 'cafe-order-coffee' && promptData.topics && promptData.topics.length > 0) {
+              if (promptData.topics && promptData.topics.length > 0) {
                 trackerRef.current = createTracker(
                   promptData.topics,
                   promptData.register ?? 'du',
