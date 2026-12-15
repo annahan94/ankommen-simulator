@@ -1,0 +1,280 @@
+// Runs the real conversation screen against a fake Gemini Live server and a fake microphone.
+// Covers the 15 Dec 2026 code review fixes: replay, interrupting, pausing, the language
+// reminder, leaving, finishing and microphone clean-up.
+import { test, expect, type Page } from '@playwright/test';
+
+const REMINDER = 'TEST-REMINDER';
+
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
+  },
+});
+
+type Fake = {
+  log: string[]; // what the app sent, plus 'turnComplete' markers
+  tracks: MediaStreamTrack[];
+  contexts: AudioContext[];
+  micDelay: number; // ms before the microphone opens
+  replyDelay: number; // ms before the barista answers
+  pieces: number; // audio pieces per reply, 400 ms apart
+  pieceSeconds: number;
+  replies: string[];
+  say(text: string, pieces: number): void;
+};
+declare global { interface Window { fake: Fake } }
+
+function installFakes() {
+  const fake: Fake = (window.fake = {
+    log: [], tracks: [], contexts: [], micDelay: 0, replyDelay: 400, pieces: 1, pieceSeconds: 0.3,
+    replies: ['Welche Größe darf es sein?', 'Welche Milch möchtest du?', 'Warm oder kalt?'],
+    say: () => {},
+  });
+  const RealContext = window.AudioContext;
+  window.AudioContext = class extends RealContext {
+    constructor(o?: AudioContextOptions) { super(o); fake.contexts.push(this); }
+  };
+  const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async c => {
+    await new Promise(r => setTimeout(r, fake.micDelay));
+    const stream = await open(c);
+    fake.tracks.push(...stream.getTracks());
+    return stream;
+  };
+  const RealSocket = window.WebSocket;
+  class FakeLive {
+    readyState = 0;
+    answering = false;
+    onopen?: () => void;
+    onmessage?: (e: { data: string }) => void;
+    onclose?: () => void;
+    constructor() {
+      fake.say = (t, n) => this.say(t, n);
+      setTimeout(() => {
+        this.readyState = 1;
+        this.onopen?.();
+        this.emit({ setupComplete: {} });
+        setTimeout(() => this.say("Morgen, was darf's sein?", 1), 50);
+      }, 30);
+    }
+    emit(o: object) { if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(o) }); }
+    say(text: string, pieces: number) {
+      const data = btoa('\0'.repeat(Math.round(fake.pieceSeconds * 24000) * 2));
+      let i = 0;
+      const next = () => {
+        this.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { data } }] }, outputTranscription: { text: i ? ' ' : text } } });
+        if (++i < pieces) setTimeout(next, 400);
+        else setTimeout(() => { fake.log.push('turnComplete'); this.emit({ serverContent: { turnComplete: true } }); }, 300);
+      };
+      next();
+    }
+    send(raw: string) {
+      if (this.readyState !== 1) return;
+      const m = JSON.parse(raw);
+      if (m.clientContent) {
+        const text = m.clientContent.turns[0].parts[0].text;
+        fake.log.push(`${m.clientContent.turnComplete ? 'TURN' : 'NOTE'} ${text}`);
+      }
+      if (m.realtimeInput?.text) fake.log.push(`TEXT ${m.realtimeInput.text}`);
+      if (m.realtimeInput?.audio && !this.answering) {
+        this.answering = true;
+        fake.log.push('AUDIO');
+        setTimeout(() => {
+          this.answering = false;
+          this.emit({ serverContent: { inputTranscription: { text: 'Mittel, bitte.' } } });
+          this.say(fake.replies.shift() ?? 'Gerne.', fake.pieces);
+        }, fake.replyDelay);
+      }
+    }
+    close() { this.readyState = 3; this.onclose?.(); }
+  }
+  window.WebSocket = new Proxy(RealSocket, {
+    construct: (T, args) => (String(args[0]).includes('generativelanguage') ? new FakeLive() : new T(...(args as [string]))),
+  });
+}
+
+async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: string) => boolean } = {}) {
+  const played: number[] = []; // time of every audio piece handed to the player
+  page.on('console', m => { if (m.text().startsWith('[audio] queue')) played.push(Date.now()); });
+  await page.route('**/api/live-token**', r => r.fulfill({ json: { name: 'fake' } }));
+  await page.route('**/api/npc-prompt**', r => r.fulfill({ json: {
+    systemInstruction: 'x', voiceName: 'Bodi', openingLine: "Morgen, was darf's sein?", npcRoleDe: 'der Barista',
+    topics: ['size', 'milk', 'temp', 'here'], register: 'du', challenge: null, challengeText: null, languageReminder: REMINDER,
+  } }));
+  await page.route('**/api/gemini**', r => {
+    const body = r.request().postDataJSON();
+    const result = body.type === 'debrief'
+      ? { tips: [], compliment: { youSaid: 'a', why: 'b' }, challenge: null, wordsPractised: [] }
+      : {
+          completedTaskIds: o.taskDone ? ['cafe-order-coffee-task-1'] : [],
+          npcSaidGoodbye: false,
+          npcLanguageOk: !o.isSlip?.(body.transcript),
+        };
+    return r.fulfill({ json: { status: 'ok', result } });
+  });
+  await page.addInitScript(installFakes);
+  await page.goto('/mission/cafe-order-coffee');
+  await page.getByText('Start conversation').click();
+  await expect.poll(() => count(page, 'turnComplete')).toBe(1);
+  return played;
+}
+
+const log = (page: Page) => page.evaluate(() => window.fake.log);
+const count = async (page: Page, entry: string) => (await log(page)).filter(x => x === entry).length;
+const set = (page: Page, v: Partial<Fake>) => page.evaluate(x => void Object.assign(window.fake, x), v);
+const tracks = (page: Page) => page.evaluate(() => window.fake.tracks.map(t => t.readyState));
+const speakBtn = (page: Page) => page.getByText('Speak').last();
+const sendBtn = (page: Page) => page.getByText('■ Send');
+
+async function record(page: Page) {
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350); // long enough for the microphone to deliver sound
+  await sendBtn(page).click();
+}
+async function exchange(page: Page) {
+  const before = await count(page, 'turnComplete');
+  await record(page);
+  await expect.poll(() => count(page, 'turnComplete')).toBe(before + 1);
+}
+
+test('speaking during a replay does not block the conversation', async ({ page }) => {
+  await start(page);
+  await set(page, { pieceSeconds: 4 });
+  await exchange(page);
+  await page.getByText('▶').last().click();
+  await expect(page.getByText('⏸')).toBeVisible();
+  await exchange(page);
+  await exchange(page);
+  expect(await count(page, 'AUDIO')).toBe(3);
+});
+
+test('interrupting holds the recording, then sends it with an up-to-date note', async ({ page }) => {
+  const played = await start(page);
+  await exchange(page); // barista asks about size
+  await set(page, { pieces: 6 });
+  await record(page); // barista starts asking about milk
+  await expect(page.getByText('Welche Milch möchtest du?')).toBeVisible();
+  await speakBtn(page).click();
+  const tapped = Date.now();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await sendBtn(page).click();
+  expect(await count(page, 'AUDIO')).toBe(2); // held back
+  await expect.poll(() => count(page, 'AUDIO')).toBe(3);
+  expect(played.filter(t => t > tapped + 200 && t < tapped + 1200)).toHaveLength(0);
+  const notes = (await log(page)).filter(x => x.startsWith('NOTE'));
+  expect(notes[2]).toContain('zuletzt nach „Milch"');
+});
+
+test('a live reply is interrupted even when a replay overlaps it', async ({ page }) => {
+  const played = await start(page);
+  await set(page, { pieces: 12, replyDelay: 900 });
+  await record(page);
+  await page.getByText('▶').first().click();
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await page.waitForTimeout(300);
+  await speakBtn(page).click();
+  const tapped = Date.now();
+  await page.waitForTimeout(1500);
+  expect(played.filter(t => t > tapped + 200)).toHaveLength(0);
+});
+
+test('pausing a live reply holds, and the whole line can be replayed', async ({ page }) => {
+  const played = await start(page);
+  await set(page, { pieces: 5 });
+  await record(page);
+  await page.getByText('⏸').click();
+  const paused = Date.now();
+  await expect.poll(() => count(page, 'turnComplete')).toBe(2);
+  expect(played.filter(t => t > paused + 200)).toHaveLength(0);
+  const before = played.length;
+  await page.getByText('▶').last().click();
+  await expect.poll(() => played.length - before).toBe(5);
+});
+
+test('one slip sends one reminder, inside the next note and never on its own', async ({ page }) => {
+  // Only the barista's first answer is a slip; the check after the learner's next line sees it again.
+  await start(page, { isSlip: t => t.trim().split('\n').filter(l => l.startsWith('N:')).pop()!.includes('Welche Größe') });
+  await exchange(page);
+  await page.waitForTimeout(500);
+  expect((await log(page)).join('\n')).not.toContain(REMINDER);
+  await exchange(page);
+  await page.waitForTimeout(500);
+  await exchange(page);
+  const withReminder = (await log(page)).filter(x => x.includes(REMINDER));
+  expect(withReminder).toHaveLength(1);
+  expect(withReminder[0]).toMatch(/^NOTE \[Regieanweisung/);
+  await expect(page.getByText(REMINDER)).toHaveCount(0);
+});
+
+test('no reminder when the barista stays in German', async ({ page }) => {
+  await start(page);
+  await exchange(page);
+  await page.waitForTimeout(500);
+  await exchange(page);
+  expect((await log(page)).join('\n')).not.toContain(REMINDER);
+});
+
+test('leaving mid-line stops the voice', async ({ page }) => {
+  const played = await start(page);
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  const live = await page.evaluate(() => window.fake.contexts.filter(c => c.state === 'running').length);
+  expect(live).toBe(1);
+  await page.getByText('✕').click();
+  const left = Date.now();
+  await expect(page.getByText('Start conversation')).toBeVisible();
+  await page.waitForTimeout(1200);
+  expect(played.filter(t => t > left + 200)).toHaveLength(0);
+  // The context that was playing is closed, so sound already queued in it is silent too.
+  expect(await page.evaluate(() => window.fake.contexts[0].state)).toBe('closed');
+});
+
+test('finish, retry, back never returns to the finished conversation', async ({ page }) => {
+  await start(page, { taskDone: true });
+  await exchange(page);
+  await page.getByText('Finish').click();
+  await page.getByTestId('debrief-retry-nav').click();
+  await expect(page.getByText('Start conversation').last()).toBeVisible();
+  await page.getByLabel('Back').last().click();
+  await page.waitForTimeout(500);
+  await expect(page).not.toHaveURL(/conversation/);
+});
+
+test('a press on Finish survives text arriving', async ({ page }) => {
+  await start(page, { taskDone: true });
+  await exchange(page);
+  const box = (await page.getByText('Finish').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => window.fake.say('Noch ein Satz.', 3));
+  await expect(page.getByText('Noch ein Satz.')).toBeVisible();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/debrief/);
+});
+
+test('two quick taps on Speak open one microphone, and Send closes it', async ({ page }) => {
+  await start(page);
+  await set(page, { micDelay: 300 });
+  await speakBtn(page).click();
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await sendBtn(page).click();
+  await expect.poll(() => tracks(page)).toEqual(['ended']);
+});
+
+test('leaving while the microphone is starting switches it off', async ({ page }) => {
+  await start(page);
+  await set(page, { micDelay: 600 });
+  await speakBtn(page).click();
+  await page.getByText('✕').click();
+  await expect.poll(() => tracks(page)).toEqual(['ended']);
+});

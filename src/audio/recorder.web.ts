@@ -9,34 +9,56 @@ export class MicRecorder {
   private processor: ScriptProcessorNode | null = null;
   private chunks: Float32Array[] = [];
   private sampleRate = 48000;
+  private stopped = false;
 
   async start(): Promise<void> {
     this.chunks = [];
-    this.stream = await navigator.mediaDevices.getUserMedia({
+    this.stopped = false;
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
         sampleRate: 48000,
       },
     });
-    this.context = new AudioContext({ sampleRate: 48000 });
-    this.sampleRate = this.context.sampleRate;
-    const source = this.context.createMediaStreamSource(this.stream);
-    // 4096-sample buffer; 1 input channel, 1 output channel
-    this.processor = this.context.createScriptProcessor(4096, 1, 1);
-    this.processor.onaudioprocess = (e) => {
-      const ch = e.inputBuffer.getChannelData(0);
-      this.chunks.push(new Float32Array(ch));
-    };
-    source.connect(this.processor);
-    this.processor.connect(this.context.destination);
+    this.stream = stream;
+    if (this.stopped) {
+      // stop() was called while the browser was still opening the microphone.
+      this.release();
+      throw new Error('recording stopped before it started');
+    }
+    try {
+      this.context = new AudioContext({ sampleRate: 48000 });
+      this.sampleRate = this.context.sampleRate;
+      const source = this.context.createMediaStreamSource(stream);
+      // 4096-sample buffer; 1 input channel, 1 output channel
+      this.processor = this.context.createScriptProcessor(4096, 1, 1);
+      this.processor.onaudioprocess = (e) => {
+        const ch = e.inputBuffer.getChannelData(0);
+        this.chunks.push(new Float32Array(ch));
+      };
+      source.connect(this.processor);
+      this.processor.connect(this.context.destination);
+    } catch (err) {
+      this.release();
+      throw err;
+    }
+  }
+
+  // Switches the microphone off and closes the audio context.
+  private release() {
+    this.processor?.disconnect();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    void this.context?.close();
+    this.processor = null;
+    this.stream = null;
+    this.context = null;
   }
 
   stop(): Uint8Array {
+    this.stopped = true;
     if (!this.stream || !this.context || !this.processor) return new Uint8Array(0);
-
-    this.processor.disconnect();
-    this.stream.getTracks().forEach((t) => t.stop());
+    this.release();
 
     const totalSamples = this.chunks.reduce((n, c) => n + c.length, 0);
     const merged = new Float32Array(totalSamples);
@@ -53,9 +75,6 @@ export class MicRecorder {
     });
 
     this.chunks = [];
-    this.stream = null;
-    this.processor = null;
-    // Don't close AudioContext — keeping it avoids a brief re-init delay on next recording
     return int16ToBytes(int16);
   }
 

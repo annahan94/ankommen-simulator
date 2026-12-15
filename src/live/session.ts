@@ -172,10 +172,6 @@ export class LiveSession {
     );
   }
 
-  sendLanguageReminder(text: string) {
-    this.ws.send(JSON.stringify({ realtimeInput: { text } }));
-  }
-
   close() {
     this.ws.close();
   }

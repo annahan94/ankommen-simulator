@@ -15,14 +15,17 @@ type BuiltPrompt = {
   topics: string[];
   register: string;
   challenge: Challenge;
+  challengeText: string | null;
 };
 
-// Maps turn-slot lowercase → tracker key (only slots covered by topics.de.json)
+// Maps turn-slot lowercase → tracker key (only slots covered by topics.de.json,
+// plus 'payment' which tracks the challenge but is excluded from required topics).
 const SLOT_TO_TRACKER_KEY: Record<string, string> = {
   'size': 'size',
   'milk': 'milk',
   'hot or iced': 'temp',
   'here or takeaway': 'here',
+  'payment': 'payment',
 };
 
 const SLOT_NAME_DE: Record<string, string> = {
@@ -88,8 +91,10 @@ export function buildNpcPrompt(
   const drawChallenge = mission.challenges.length > 0 && rng() < CHALLENGE_PROBABILITY;
   let challengeLine: string;
   let drawnChallenge: Challenge = null;
+  let drawnChallengeText: string | null = null;
   if (drawChallenge) {
     const challengeText = mission.challenges[Math.floor(rng() * mission.challenges.length)];
+    drawnChallengeText = challengeText;
     challengeLine = `An einer passenden Stelle in diesem Gespräch baust du genau eine Komplikation ein (Beschreibung auf Englisch): ${challengeText}. Sie darf das Anliegen deines Gegenübers nicht unmöglich machen. Biete eine vernünftige Alternative an.`;
     // Find the turn slot associated with this challenge text
     const turns = getTurnsForMission(missionId);
@@ -168,5 +173,6 @@ export function buildNpcPrompt(
     topics,
     register: location.register,
     challenge: drawnChallenge,
+    challengeText: drawnChallengeText,
   };
 }

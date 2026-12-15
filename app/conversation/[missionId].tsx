@@ -6,6 +6,7 @@ import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString } from
 import { setDebriefStore } from '../../src/state/debriefData';
 import { trimSilence } from '../../src/audio/trim';
 import { createTracker } from '../../src/live/topicTracker';
+import { buildTurnNote } from '../../src/live/turnNote';
 import type { Tracker } from '../../src/live/topicTracker';
 import type { Npc } from '../../src/data/types';
 import { selectNpc } from '../../src/live/selectNpc';
@@ -29,6 +30,31 @@ type Bubble = {
 
 const missions = getMissions();
 const locations = getLocations();
+
+function AppBar({
+  titleDe, titleEn, showFinish, finishEmphasis, onClose, onFinish,
+}: {
+  titleDe: string; titleEn: string;
+  showFinish?: boolean; finishEmphasis?: boolean;
+  onClose?: () => void; onFinish?: () => void;
+}) {
+  return (
+    <View style={s.appBar}>
+      <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <Text style={s.close}>✕</Text>
+      </TouchableOpacity>
+      <View style={s.appBarTitles}>
+        <Text style={s.appBarDe}>{titleDe}</Text>
+        <Text style={s.appBarEn}>{titleEn}</Text>
+      </View>
+      {showFinish && (
+        <TouchableOpacity onPress={onFinish} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <Text style={[s.finishBtn, finishEmphasis && s.finishBtnEmphasis]}>Finish</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
 
 export default function ConversationScreen() {
   const { missionId } = useLocalSearchParams<{ missionId: string }>();
@@ -55,7 +81,7 @@ export default function ConversationScreen() {
   const replayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef<LiveSession | null>(null);
   const languageReminderRef = useRef('');
-  const languageReminderSentRef = useRef(false);
+  const languageReminderDueRef = useRef(false); // sent with the learner's next recording
   const npcSaidGoodbyeRef = useRef(false);
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
@@ -63,6 +89,8 @@ export default function ConversationScreen() {
   const trackerRef = useRef<Tracker | null>(null);
   const trackerLearnerRef = useRef('');
   const interruptedRef = useRef(false);
+  const liveReplyRef = useRef(false); // the barista's live reply is still arriving
+  const mutedRef = useRef(false); // learner paused the live reply: keep its audio, don't play it
   const pendingAudioRef = useRef<{ bytes: Uint8Array; note?: string } | null>(null);
 
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
@@ -74,6 +102,14 @@ export default function ConversationScreen() {
 
   const mission = missions.find(m => m.id === missionId);
   const location = mission ? locations.find(l => l.id === mission.locationId) : null;
+
+  // The hidden note for the next recording. Call once per recording: it uses up the reminder
+  // and moves the tracker on.
+  function nextNote(): string | undefined {
+    const reminder = languageReminderDueRef.current ? languageReminderRef.current : '';
+    languageReminderDueRef.current = false;
+    return buildTurnNote(trackerRef.current?.note(), reminder);
+  }
 
   // --- Phase 1: check mic permission ---
   useEffect(() => {
@@ -119,6 +155,7 @@ export default function ConversationScreen() {
           topics?: string[];
           register?: string;
           challenge?: { slot: string; text: string } | null;
+          challengeText?: string | null;
           languageReminder?: string;
         } = await promptRes.json();
         const voiceParam = promptData.voiceName ? `?voiceName=${encodeURIComponent(promptData.voiceName)}` : '';
@@ -128,7 +165,7 @@ export default function ConversationScreen() {
         if (!tokenData.name || !promptData.systemInstruction) throw new Error('data missing');
         if (cancelled || attempt !== connectAttempt.current) return;
 
-        challengeTextRef.current = promptData.challenge?.text ?? 'none';
+        challengeTextRef.current = promptData.challengeText ?? promptData.challenge?.text ?? 'none';
         pendingNpcTextRef.current = '';
         npcAudioBytesRef.current = [];
         learnerTranscriptRef.current = '';
@@ -136,10 +173,12 @@ export default function ConversationScreen() {
         trackerRef.current = null;
         trackerLearnerRef.current = '';
         interruptedRef.current = false;
+        liveReplyRef.current = false;
+        mutedRef.current = false;
         pendingAudioRef.current = null;
         missionStateRef.current = createMissionState();
         languageReminderRef.current = promptData.languageReminder ?? '';
-        languageReminderSentRef.current = false;
+        languageReminderDueRef.current = false;
         npcSaidGoodbyeRef.current = false;
         transcriptRef.current = '';
         npcRoleEnRef.current = '';
@@ -186,6 +225,7 @@ export default function ConversationScreen() {
             },
             onAudioChunk(bytes) {
               if (cancelled && !handedOff) return;
+              liveReplyRef.current = true;
               // Drop NPC audio while we're waiting for turnComplete after an interrupt
               if (interruptedRef.current) return;
               // Finalize learner bubble before first NPC audio chunk
@@ -228,17 +268,16 @@ export default function ConversationScreen() {
                     if (result) {
                       applyTurnCheck(missionStateRef.current, result);
                       setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
-                      if (result.npcSaidGoodbye) { npcSaidGoodbyeRef.current = true; setNpcSaidGoodbye(true); }
-                      if (!result.npcLanguageOk && !languageReminderSentRef.current && languageReminderRef.current && sessionRef.current) {
-                        languageReminderSentRef.current = true;
-                        sessionRef.current.sendText(languageReminderRef.current);
-                      }
+                      // Don't fire goodbye or language reminder here: this check runs on the
+                      // learner's line and can judge the barista's *previous* line a second time.
+                      // Both are handled in onTurnComplete after the full NPC turn completes.
                     }
                   })();
                 }
               }
-              sharedPlayer.queue(bytes);
               npcAudioBytesRef.current.push(bytes);
+              if (mutedRef.current) return;
+              sharedPlayer.queue(bytes);
               setIsNpcPlaying(true);
             },
             onLearnerTranscript(text) {
@@ -250,7 +289,8 @@ export default function ConversationScreen() {
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
-              languageReminderSentRef.current = false;
+              liveReplyRef.current = false;
+              mutedRef.current = false;
               const finalText = pendingNpcTextRef.current;
               const audioBytes = [...npcAudioBytesRef.current]; // snapshot for this bubble
               pendingNpcTextRef.current = '';
@@ -297,10 +337,9 @@ export default function ConversationScreen() {
                         setNpcSaidGoodbye(true);
                       }
 
-                      if (!result.npcLanguageOk && !languageReminderSentRef.current && languageReminderRef.current && sessionRef.current) {
-                        languageReminderSentRef.current = true;
-                        sessionRef.current.sendText(languageReminderRef.current);
-                      }
+                      // Never send the reminder on its own: Gemini answers it out loud or breaks
+                      // off mid-sentence. It goes out with the learner's next recording instead.
+                      languageReminderDueRef.current = !result.npcLanguageOk;
                     }
                   })();
                 }
@@ -309,10 +348,12 @@ export default function ConversationScreen() {
               setPlayingBubbleId(null);
               // Flush any audio buffered during an interrupt
               if (interruptedRef.current && pendingAudioRef.current && sessionRef.current) {
-                const { bytes, note } = pendingAudioRef.current;
+                const { bytes } = pendingAudioRef.current;
                 interruptedRef.current = false;
                 pendingAudioRef.current = null;
-                sessionRef.current.sendAudio(bytes, note);
+                // Call note() here — the tracker has just processed the NPC's interrupted turn
+                // (onNpc was called above), so its state is current.
+                sessionRef.current.sendAudio(bytes, nextNote());
               } else {
                 interruptedRef.current = false;
               }
@@ -365,6 +406,7 @@ export default function ConversationScreen() {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      sharedPlayer.clear();
       sessionRef.current?.close();
       micRef.current?.stop();
       if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
@@ -385,17 +427,19 @@ export default function ConversationScreen() {
   const handleSpeak = useCallback(() => {
     void sharedPlayer.unlock(); // unlock AudioContext on first user gesture
     if (speakPhase === 'idle') {
-      if (isNpcPlaying) {
-        // Interrupt NPC audio: stop player and block incoming audio until turnComplete
-        interruptedRef.current = true;
-        stopNpcAudio();
-      }
+      if (micRef.current) return; // microphone still starting: ignore extra taps
+      // Block incoming audio only while a live reply is arriving. A replay has no turnComplete,
+      // so treating it as an interrupt would hold every later recording forever.
+      if (liveReplyRef.current) interruptedRef.current = true;
+      if (isNpcPlaying) stopNpcAudio();
       learnerTranscriptRef.current = '';
       learnerFinalizedRef.current = true;
       setLearnerTranscript('');
       const mic = new MicRecorder();
       micRef.current = mic;
-      mic.start().then(() => setSpeakPhase('recording')).catch(() => {});
+      mic.start().then(() => setSpeakPhase('recording')).catch(() => {
+        if (micRef.current === mic) micRef.current = null;
+      });
     } else {
       const rawBytes = micRef.current?.stop() ?? new Uint8Array(0);
       micRef.current = null;
@@ -403,16 +447,23 @@ export default function ConversationScreen() {
       if (rawBytes.length > 0 && sessionRef.current) {
         const trimmed = trimSilence(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
         const bytes = trimmed.length > 0 ? new Uint8Array(trimmed.buffer) : rawBytes;
-        const note = trackerRef.current?.note() ?? undefined;
         if (interruptedRef.current) {
-          // NPC turn not finished yet — hold audio until turnComplete
-          pendingAudioRef.current = { bytes, note };
+          // NPC turn not finished yet — hold bytes until turnComplete.
+          // Don't call note() here: the tracker hasn't processed the NPC's interrupted turn yet.
+          // note() is called in onTurnComplete after the tracker is up to date.
+          pendingAudioRef.current = { bytes };
         } else {
-          sessionRef.current.sendAudio(bytes, note);
+          sessionRef.current.sendAudio(bytes, nextNote());
         }
       }
     }
   }, [speakPhase, isNpcPlaying, stopNpcAudio]);
+
+  // Pause button. On a live reply the rest keeps arriving silently, so ▶ replays the whole line.
+  const pauseNpcAudio = useCallback(() => {
+    if (liveReplyRef.current && playingBubbleId === null) mutedRef.current = true;
+    stopNpcAudio();
+  }, [playingBubbleId, stopNpcAudio]);
 
   const replayBubble = useCallback(async (bubbleId: string, audioBytes: Uint8Array[]) => {
     if (isNpcPlaying || audioBytes.length === 0) return;
@@ -440,6 +491,11 @@ export default function ConversationScreen() {
     }, durationMs);
   }, [isNpcPlaying]);
 
+  const handleClose = useCallback(() => {
+    sessionRef.current?.close();
+    router.back();
+  }, []);
+
   if (!mission || !location) {
     return (
       <View style={[s.flex, s.center]}>
@@ -459,41 +515,10 @@ export default function ConversationScreen() {
     );
   }
 
-  const AppBar = ({
-    titleDe, titleEn, showFinish, finishEmphasis, onFinish,
-  }: {
-    titleDe: string; titleEn: string;
-    showFinish?: boolean; finishEmphasis?: boolean; onFinish?: () => void;
-  }) => (
-    <View style={s.appBar}>
-      <TouchableOpacity
-        onPress={() => {
-          sessionRef.current?.close();
-          router.back();
-        }}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
-        <Text style={s.close}>✕</Text>
-      </TouchableOpacity>
-      <View style={s.appBarTitles}>
-        <Text style={s.appBarDe}>{titleDe}</Text>
-        <Text style={s.appBarEn}>{titleEn}</Text>
-      </View>
-      {showFinish && (
-        <TouchableOpacity
-          onPress={onFinish}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <Text style={[s.finishBtn, finishEmphasis && s.finishBtnEmphasis]}>Finish</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-
   if (phase === 'connecting') {
     return (
       <View style={s.flex}>
-        <AppBar titleDe={location.name.de ?? ''} titleEn={location.name.en ?? ''} />
+        <AppBar titleDe={location.name.de ?? ''} titleEn={location.name.en ?? ''} onClose={handleClose} />
         <View style={s.divider} />
         <View style={[s.flex, s.center]}>
           <Text style={s.missionDe}>{mission.title.de}</Text>
@@ -507,7 +532,7 @@ export default function ConversationScreen() {
   if (phase === 'failed') {
     return (
       <View style={s.flex}>
-        <AppBar titleDe={location.name.de ?? ''} titleEn={location.name.en ?? ''} />
+        <AppBar titleDe={location.name.de ?? ''} titleEn={location.name.en ?? ''} onClose={handleClose} />
         <View style={s.divider} />
         <View style={[s.flex, s.center]}>
           <Text style={s.warningIcon}>⚠</Text>
@@ -520,6 +545,8 @@ export default function ConversationScreen() {
                 setLearnerTranscript('');
                 setIsNpcPlaying(false);
                 setPlayingBubbleId(null);
+                micRef.current?.stop();
+                micRef.current = null;
                 setSpeakPhase('idle');
                 setPhase('connecting');
               }}
@@ -552,6 +579,7 @@ export default function ConversationScreen() {
         titleEn={`${location.name.en ?? ''}: ${mission.title.en}`}
         showFinish={completedTaskIds.size > 0}
         finishEmphasis={npcSaidGoodbye}
+        onClose={handleClose}
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onFinish={() => {
           // Stop NPC audio and terminate the session before navigating.
@@ -581,7 +609,7 @@ export default function ConversationScreen() {
             missionTitleDe: mission.title.de ?? '',
             missionTitleEn: mission.title.en ?? '',
           });
-          router.push(`/debrief/${missionId}` as any);
+          router.replace(`/debrief/${missionId}` as any);
         }}
       />
       <View style={s.divider} />
@@ -612,7 +640,7 @@ export default function ConversationScreen() {
                   <TouchableOpacity
                     onPress={
                       isThisPlaying
-                        ? stopNpcAudio
+                        ? pauseNpcAudio
                         : hasAudio
                         ? () => replayBubble(b.id, b.audioBytes!)
                         : undefined
