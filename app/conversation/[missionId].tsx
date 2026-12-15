@@ -55,6 +55,7 @@ export default function ConversationScreen() {
   const sessionRef = useRef<LiveSession | null>(null);
   const languageReminderRef = useRef('');
   const languageReminderSentRef = useRef(false);
+  const npcSaidGoodbyeRef = useRef(false);
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
   const trackerRef = useRef<Tracker | null>(null);
@@ -136,6 +137,7 @@ export default function ConversationScreen() {
         missionStateRef.current = createMissionState();
         languageReminderRef.current = promptData.languageReminder ?? '';
         languageReminderSentRef.current = false;
+        npcSaidGoodbyeRef.current = false;
         transcriptRef.current = '';
         npcRoleEnRef.current = '';
         setCompletedTaskIds(new Set());
@@ -223,7 +225,7 @@ export default function ConversationScreen() {
                     if (result) {
                       applyTurnCheck(missionStateRef.current, result);
                       setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
-                      if (result.npcSaidGoodbye) setNpcSaidGoodbye(true);
+                      if (result.npcSaidGoodbye) { npcSaidGoodbyeRef.current = true; setNpcSaidGoodbye(true); }
                       if (!result.npcLanguageOk && !languageReminderSentRef.current && languageReminderRef.current && sessionRef.current) {
                         languageReminderSentRef.current = true;
                         sessionRef.current.sendText(languageReminderRef.current);
@@ -265,6 +267,40 @@ export default function ConversationScreen() {
                   ...prev,
                   { id: `n-${Date.now()}`, speaker: 'npc', text: npcText, audioBytes },
                 ]);
+                // Check for goodbye and language after every NPC line (transcript now includes it)
+                if (!npcSaidGoodbyeRef.current) {
+                  const checkTranscript = transcriptRef.current;
+                  const state = missionStateRef.current;
+                  const openTasks = mission!.tasks.filter(t => !state.completedTaskIds.has(t.id));
+                  const openTasksStr = openTasks.map(t => `${t.id}: ${t.text.en ?? ''}`).join('\n');
+                  const keyPhrasesStr = openTasks.map(t => {
+                    const pos = parseInt(t.id.split('-').pop() ?? '0', 10);
+                    const phrases = keyPhraseMap.get(pos) ?? [];
+                    return phrases.length ? `${t.id}: ${phrases.join(' / ')}` : null;
+                  }).filter((s): s is string => s !== null).join('\n');
+                  void (async () => {
+                    const result = await checkTurn({
+                      learningLanguageName: 'German',
+                      npcRoleEn: npcRoleEnRef.current,
+                      transcript: checkTranscript,
+                      openTasks: openTasksStr || 'none',
+                      keyPhrases: keyPhrasesStr || 'none',
+                    });
+                    if (result) {
+                      applyTurnCheck(missionStateRef.current, result);
+                      setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
+                      if (result.npcSaidGoodbye) {
+                        npcSaidGoodbyeRef.current = true;
+                        setNpcSaidGoodbye(true);
+                      }
+
+                      if (!result.npcLanguageOk && !languageReminderSentRef.current && languageReminderRef.current && sessionRef.current) {
+                        languageReminderSentRef.current = true;
+                        sessionRef.current.sendText(languageReminderRef.current);
+                      }
+                    }
+                  })();
+                }
               }
               setIsNpcPlaying(false);
               setPlayingBubbleId(null);
