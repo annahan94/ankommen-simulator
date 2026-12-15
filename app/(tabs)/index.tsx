@@ -25,8 +25,7 @@ export default function MapScreen() {
           const isLeft = i % 2 === 0;
           const onPress = loc.locked
             ? () => router.push(`/locked/${loc.id}`)
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            : () => router.push(`/location/${loc.id}` as any);
+            : () => router.push(`/location/${loc.id}`);
 
           return (
             <TouchableOpacity

@@ -58,6 +58,7 @@ function RootLayoutNav() {
               <Stack.Screen name="conversation/[missionId]" options={{ headerShown: false }} />
               <Stack.Screen name="debrief/[missionId]" options={{ headerShown: false }} />
               <Stack.Screen name="locked/[locationId]" options={{ headerShown: false }} />
+              <Stack.Screen name="location/[locationId]" options={{ headerShown: false }} />
             </Stack>
           </View>
         </View>
