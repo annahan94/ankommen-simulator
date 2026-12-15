@@ -5,6 +5,14 @@ import { Text } from 'tamagui';
 import { fetchDebrief } from '../../src/gemini/client';
 import type { DebriefResult, DebriefTip } from '../../src/data/types';
 import { getDebriefStore, clearDebriefStore, type DebriefStore } from '../../src/state/debriefData';
+import missionsData from '../../src/data/missions.json';
+
+function pickNextMission(currentMissionId: string, locationId: string): string {
+  const siblings = (missionsData as Array<{ id: string; locationId: string }>)
+    .filter(m => m.locationId === locationId && m.id !== currentMissionId);
+  if (siblings.length === 0) return currentMissionId;
+  return siblings[Math.floor(Math.random() * siblings.length)].id;
+}
 
 type Phase = 'loading' | 'done' | 'error';
 
@@ -179,7 +187,7 @@ export default function DebriefScreen() {
 
   if (!result || !store) return null;
 
-  const { completedTaskCount, totalTaskCount, locationDe, locationEn, missionTitleDe, missionTitleEn } = store;
+  const { completedTaskCount, totalTaskCount, locationId, locationDe, locationEn, missionTitleDe, missionTitleEn } = store;
   const accordions = buildAccordions(result);
   const heading = missionHeading(completedTaskCount, totalTaskCount);
 
@@ -188,7 +196,7 @@ export default function DebriefScreen() {
       {/* App bar */}
       <View style={s.appBar}>
         <TouchableOpacity
-          onPress={() => router.replace(`/mission/${missionId}` as any)}
+          onPress={() => router.replace(`/location/${locationId}` as any)}
           style={s.appBarBtn}
           testID="debrief-close"
         >
@@ -285,11 +293,11 @@ export default function DebriefScreen() {
           })}
         </View>
 
-        {/* Practise more — temp: goes to mission brief until stage 3 builds missions list */}
+        {/* Practise more — picks a random sibling mission; falls back to current if only one in location */}
         <View style={s.footer}>
           <TouchableOpacity
             style={s.practiseBtn}
-            onPress={() => router.replace(`/mission/${missionId}` as any)}
+            onPress={() => router.replace(`/mission/${pickNextMission(missionId, locationId)}` as any)}
             testID="debrief-practise-more"
           >
             <Text style={s.practiseBtnLabel}>Practise more</Text>

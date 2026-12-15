@@ -575,6 +575,7 @@ export default function ConversationScreen() {
             },
             completedTaskCount: completedTaskIds.size,
             totalTaskCount: mission.tasks.length,
+            locationId: mission.locationId,
             locationDe: location.name.de ?? '',
             locationEn: location.name.en ?? '',
             missionTitleDe: mission.title.de ?? '',

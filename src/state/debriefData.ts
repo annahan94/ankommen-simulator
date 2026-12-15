@@ -4,6 +4,7 @@ export type DebriefStore = {
   params: DebriefParams;
   completedTaskCount: number;
   totalTaskCount: number;
+  locationId: string;
   locationDe: string;
   locationEn: string;
   missionTitleDe: string;

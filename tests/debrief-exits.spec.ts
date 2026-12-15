@@ -16,6 +16,7 @@ const BASE_STORE: DebriefStore = {
   },
   completedTaskCount: 3,
   totalTaskCount: 3,
+  locationId: 'cafe',
   locationDe: 'Café',
   locationEn: 'Café',
   missionTitleDe: 'Kaffee bestellen',
@@ -58,11 +59,14 @@ async function loadDebrief(
   return { page, context };
 }
 
+// Missions in the cafe location (from missions.json) — used to verify Practise more picks a sibling
+const CAFE_MISSION_IDS = ['cafe-order-coffee', 'cafe-own-cup', 'cafe-laptops', 'cafe-toilet', 'cafe-small-talk'];
+
 test.describe('debrief exits', () => {
-  test('✕ navigates to mission brief', async ({ browser }) => {
+  test('✕ navigates to location overview', async ({ browser }) => {
     const { page, context } = await loadDebrief(browser, RESULT_WITH_WORDS);
     await page.getByTestId('debrief-close').click();
-    await expect(page).toHaveURL(/\/mission\/cafe-order-coffee/, { timeout: 5000 });
+    await expect(page).toHaveURL(/\/location\/cafe/, { timeout: 5000 });
     await context.close();
   });
 
@@ -73,10 +77,16 @@ test.describe('debrief exits', () => {
     await context.close();
   });
 
-  test('Practise more navigates to mission brief (temp until stage 3)', async ({ browser }) => {
+  test('Practise more navigates to a sibling mission (not the current one)', async ({ browser }) => {
     const { page, context } = await loadDebrief(browser, RESULT_WITH_WORDS);
     await page.getByTestId('debrief-practise-more').click();
-    await expect(page).toHaveURL(/\/mission\/cafe-order-coffee/, { timeout: 5000 });
+    // Should land on a cafe mission (any sibling — not necessarily a different one when only one exists, but always a cafe mission)
+    const url = page.url();
+    await page.waitForURL(/\/mission\/cafe-/, { timeout: 5000 });
+    const landed = new URL(page.url()).pathname.split('/').pop()!;
+    expect(CAFE_MISSION_IDS).toContain(landed);
+    // With 5 missions in the cafe, the sibling should not be the current mission
+    expect(landed).not.toBe('cafe-order-coffee');
     await context.close();
   });
 });

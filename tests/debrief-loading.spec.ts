@@ -18,6 +18,7 @@ const BASE_STORE: DebriefStore = {
   params: BASE_PARAMS,
   completedTaskCount: 3,
   totalTaskCount: 3,
+  locationId: 'cafe',
   locationDe: 'Café',
   locationEn: 'Café',
   missionTitleDe: 'Kaffee bestellen',
