@@ -267,9 +267,9 @@ const s = StyleSheet.create({
   appBarTitleEn: { fontSize: 12, color: '#666' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#ccc' },
   // Hero
-  heroArea: { alignItems: 'center', paddingTop: 32, paddingBottom: 24, paddingHorizontal: 24 },
-  emoji: { fontSize: 56, lineHeight: 68 },
-  heading: { fontSize: 22, fontWeight: '700', color: '#1a1a1a', marginTop: 12, textAlign: 'center' },
+  heroArea: { alignItems: 'center', paddingTop: 16, paddingBottom: 12, paddingHorizontal: 24 },
+  emoji: { fontSize: 48 },
+  heading: { fontSize: 22, fontWeight: '700', color: '#1a1a1a', marginTop: 8, textAlign: 'center' },
   // Grid
   grid: {
     flexDirection: 'row',
