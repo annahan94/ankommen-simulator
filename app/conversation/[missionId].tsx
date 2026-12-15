@@ -554,6 +554,11 @@ export default function ConversationScreen() {
         finishEmphasis={npcSaidGoodbye}
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onFinish={() => {
+          // Stop NPC audio and terminate the session before navigating.
+          stopNpcAudio();
+          sessionRef.current?.close();
+          sessionRef.current = null;
+          micRef.current?.stop();
           const addressForm = location.register === 'du' ? 'the informal "du"' : 'the formal "Sie"';
           setDebriefStore({
             params: {

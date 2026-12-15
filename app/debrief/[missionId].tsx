@@ -302,12 +302,12 @@ const s = StyleSheet.create({
   },
   accordionTitle: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
   chevron: { fontSize: 11, color: '#999' },
-  accordionBody: { padding: 16, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e0e0e0' },
-  feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  feedbackLabel: { fontSize: 12, color: '#888', fontWeight: '600', minWidth: 72 },
-  feedbackQuote: { fontSize: 14, color: '#1a1a1a', flex: 1 },
-  speakerDisabled: { fontSize: 16, opacity: 0.3 },
-  feedbackWhy: { fontSize: 13, color: '#555', lineHeight: 20, marginTop: 4 },
+  accordionBody: { padding: 16, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e0e0e0' },
+  feedbackRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, flexWrap: 'wrap' },
+  feedbackLabel: { fontSize: 12, color: '#888', fontWeight: '600', minWidth: 72, paddingTop: 2 },
+  feedbackQuote: { fontSize: 13, color: '#1a1a1a', flex: 1 },
+  speakerDisabled: { fontSize: 14, opacity: 0.3, paddingTop: 1 },
+  feedbackWhy: { fontSize: 13, color: '#555', marginTop: 2 },
   // Footer
   footer: { paddingHorizontal: 16, paddingTop: 32 },
   practiseBtn: {
