@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text } from 'tamagui';
 import { fetchDebrief } from '../../src/gemini/client';
@@ -170,6 +170,7 @@ export default function DebriefScreen() {
     return (
       <View style={[s.flex, s.center]} testID="debrief-loading">
         <Text style={s.loadingText}>Leaving…</Text>
+        <ActivityIndicator size="large" style={{ marginTop: 32 }} />
       </View>
     );
   }
