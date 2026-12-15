@@ -10,7 +10,7 @@ import { buildTurnNote } from '../../src/live/turnNote';
 import type { Tracker } from '../../src/live/topicTracker';
 import type { Npc } from '../../src/data/types';
 import { selectNpc } from '../../src/live/selectNpc';
-import { checkTurn } from '../../src/gemini/client';
+import { checkTurn, fetchHint, fetchTranslation } from '../../src/gemini/client';
 import { createMissionState, applyTurnCheck, computeBadge, type MissionState } from '../../src/state/missionState';
 import TasksSheet from '../../src/components/TasksSheet';
 import { LiveSession } from '../../src/live/session';
@@ -26,6 +26,7 @@ type Bubble = {
   speaker: 'npc' | 'learner';
   text: string;
   audioBytes?: Uint8Array[]; // NPC bubbles only
+  translation?: string;
 };
 
 const missions = getMissions();
@@ -72,6 +73,14 @@ export default function ConversationScreen() {
   const [showTick, setShowTick] = useState(false);
   const [taskSheetOpen, setTaskSheetOpen] = useState(false);
   const [npcSaidGoodbye, setNpcSaidGoodbye] = useState(false);
+
+  // Hint (3.4)
+  const [hintLoading, setHintLoading] = useState(false);
+  const [hintText, setHintText] = useState<string | null>(null);
+
+  // Bubble translation (3.5)
+  const [translationCache, setTranslationCache] = useState<Record<string, string>>({});
+  const [translationVisible, setTranslationVisible] = useState<Set<string>>(new Set());
 
   // Refs
   const pendingNpcTextRef = useRef('');
@@ -241,6 +250,7 @@ export default function ConversationScreen() {
                     { id: `l-${Date.now()}`, speaker: 'learner', text: lText },
                   ]);
                   setTaskSheetOpen(false);
+                  setHintText(null);
                   // Fire turn check immediately after learner line — faster than waiting for NPC
                   const checkTranscript = transcriptRef.current;
                   void (async () => {
@@ -559,6 +569,50 @@ export default function ConversationScreen() {
     );
   }
 
+  // --- Hint (3.4) ---
+  async function handleHint() {
+    if (hintLoading || !mission || !location) return;
+    setHintLoading(true);
+    const state = missionStateRef.current;
+    const openTasks = mission.tasks.filter(t => !state.completedTaskIds.has(t.id));
+    const openTasksStr = openTasks.map(t => `${t.id}: ${t.text.en ?? ''}`).join('\n');
+    const addressForm = location.register === 'du' ? 'the informal "du"' : 'the formal "Sie"';
+    const text = await fetchHint({
+      learningLanguageName: 'German',
+      npcRoleEn: npcRoleEnRef.current,
+      locationEn: location.name.en ?? '',
+      city: 'Berlin',
+      addressForm,
+      transcript: transcriptRef.current,
+      openTasks: openTasksStr,
+      vocab: getVocabString(missionId),
+    });
+    setHintLoading(false);
+    if (text) setHintText(text);
+  }
+
+  // --- Translation toggle (3.5) ---
+  async function handleTranslationToggle(bubbleId: string, npcLine: string) {
+    if (translationVisible.has(bubbleId)) {
+      setTranslationVisible(prev => { const s = new Set(prev); s.delete(bubbleId); return s; });
+      return;
+    }
+    setTranslationVisible(prev => new Set(prev).add(bubbleId));
+    if (translationCache[bubbleId]) return; // already fetched
+    if (!mission || !location) return;
+    const text = await fetchTranslation({
+      translationLanguageName: 'British English',
+      npcRoleEn: npcRoleEnRef.current,
+      locationEn: location.name.en ?? '',
+      city: 'Berlin',
+      npcLine,
+      regionalisms: mission.regionalisms.join(', '),
+    });
+    if (text) {
+      setTranslationCache(prev => ({ ...prev, [bubbleId]: text }));
+    }
+  }
+
   // phase === 'active'
   const allBubbles: Bubble[] = [
     ...bubbles,
@@ -632,24 +686,41 @@ export default function ConversationScreen() {
                 isNpcPlaying &&
                 (b.id === playingBubbleId || (playingBubbleId === null && b.id === 'npc-pending'));
               const hasAudio = !!(b.audioBytes && b.audioBytes.length > 0);
+              const isPending = b.id === 'npc-pending';
+              const translationText = translationCache[b.id];
+              const translationShown = translationVisible.has(b.id);
               return (
-                <View key={b.id} style={s.npcBubbleRow}>
+                <View key={b.id} style={s.npcBubbleWrap}>
                   <View style={s.npcBubble}>
                     <Text style={s.bubbleText}>{b.text}</Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={
-                      isThisPlaying
-                        ? pauseNpcAudio
-                        : hasAudio
-                        ? () => replayBubble(b.id, b.audioBytes!)
-                        : undefined
-                    }
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={s.speakerBtn}
-                  >
-                    <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
-                  </TouchableOpacity>
+                  {translationShown && translationText && (
+                    <Text style={s.translationText}>{translationText}</Text>
+                  )}
+                  <View style={s.npcIconRow}>
+                    <TouchableOpacity
+                      onPress={
+                        isThisPlaying
+                          ? pauseNpcAudio
+                          : hasAudio
+                          ? () => replayBubble(b.id, b.audioBytes!)
+                          : undefined
+                      }
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={s.speakerBtn}
+                    >
+                      <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
+                    </TouchableOpacity>
+                    {!isPending && (
+                      <TouchableOpacity
+                        onPress={() => void handleTranslationToggle(b.id, b.text)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        testID={`globe-btn-${b.id}`}
+                      >
+                        <Text style={[s.globeIcon, translationShown && s.globeIconActive]}>🌐</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               );
             }
@@ -671,6 +742,14 @@ export default function ConversationScreen() {
       </View>
 
       <View style={s.footer}>
+        {hintText !== null && (
+          <View style={s.hintBubbleRow} testID="hint-bubble">
+            <View style={s.hintBubble}>
+              <Text style={s.hintBubbleText}>{hintText}</Text>
+            </View>
+            <Text style={[s.speakerIcon, { opacity: 0.3 }]}>🔇</Text>
+          </View>
+        )}
         <View style={s.footerRow}>
           <TouchableOpacity style={s.missionBtn} onPress={() => setTaskSheetOpen(o => !o)}>
             {(() => {
@@ -686,7 +765,17 @@ export default function ConversationScreen() {
             })()}
             <Text style={s.missionLabel}>Mission</Text>
           </TouchableOpacity>
-          <Button disabled style={s.footerSideBtn}>Hint</Button>
+          <TouchableOpacity
+            style={[s.hintBtn, (hintLoading) && s.hintBtnLoading]}
+            onPress={() => void handleHint()}
+            disabled={hintLoading}
+            testID="hint-btn"
+          >
+            {hintLoading
+              ? <ActivityIndicator size="small" color="#555" />
+              : <Text style={s.hintBtnLabel}>Hint</Text>
+            }
+          </TouchableOpacity>
           <TouchableOpacity style={s.speakBtn} onPress={handleSpeak}>
             <Text style={s.speakBtnText}>{speakLabel}</Text>
           </TouchableOpacity>
@@ -722,10 +811,27 @@ const s = StyleSheet.create({
   npcRoleEn: { fontSize: 12, color: '#666' },
   bubbleList: { padding: 16, gap: 12 },
   npcBubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '85%' },
+  npcBubbleWrap: { maxWidth: '85%' },
   npcBubble: {
-    flex: 1, backgroundColor: '#F0F0F0', borderRadius: 16,
+    backgroundColor: '#F0F0F0', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10,
   },
+  npcIconRow: { flexDirection: 'row', gap: 12, marginTop: 4, paddingHorizontal: 2 },
+  translationText: { fontSize: 13, color: '#555', marginTop: 4, paddingHorizontal: 2 },
+  globeIcon: { fontSize: 14, color: '#bbb' },
+  globeIconActive: { color: '#1A1A1A' },
+  hintBubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 10 },
+  hintBubble: {
+    flex: 1, backgroundColor: '#FFF8E1', borderRadius: 16, borderWidth: 1, borderColor: '#FFE082',
+    paddingHorizontal: 14, paddingVertical: 10,
+  },
+  hintBubbleText: { fontSize: 15, lineHeight: 22, color: '#1A1A1A' },
+  hintBtn: {
+    flex: 1, height: 44, borderWidth: 1, borderColor: '#ccc', borderRadius: 24,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  hintBtnLoading: { borderColor: '#e0e0e0' },
+  hintBtnLabel: { fontSize: 15, color: '#1A1A1A' },
   learnerBubbleRow: { alignSelf: 'flex-end', maxWidth: '85%' },
   learnerBubble: {
     backgroundColor: '#1A1A1A', borderRadius: 16,

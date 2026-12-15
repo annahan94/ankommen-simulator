@@ -62,6 +62,58 @@ export async function fetchDebrief(params: DebriefParams): Promise<DebriefResult
   return json.result;
 }
 
+// --- Hint (Prompt 3) ---
+
+export type HintParams = {
+  learningLanguageName: string;
+  npcRoleEn: string;
+  locationEn: string;
+  city: string;
+  addressForm: string;
+  transcript: string;
+  openTasks: string;
+  vocab: string;
+};
+
+// Returns null on refusal (button returns to normal, spec warning 14).
+export async function fetchHint(params: HintParams): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await post({ type: 'hint', ...params });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const json = await res.json() as { status: string; result?: { learning: string } };
+  if (json.status === 'refused') return null;
+  return json.result?.learning ?? null;
+}
+
+// --- Bubble translation (Prompt 4) ---
+
+export type TranslationParams = {
+  translationLanguageName: string;
+  npcRoleEn: string;
+  locationEn: string;
+  city: string;
+  npcLine: string;
+  regionalisms: string;
+};
+
+// Returns null on refusal (globe icon returns to inactive, spec warning 14).
+export async function fetchTranslation(params: TranslationParams): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await post({ type: 'translation', ...params });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const json = await res.json() as { status: string; result?: { translation: string } };
+  if (json.status === 'refused') return null;
+  return json.result?.translation ?? null;
+}
+
 // --- Rating log ---
 
 export type RatingLogParams = {

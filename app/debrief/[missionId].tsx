@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text } from 'tamagui';
-import { fetchDebrief } from '../../src/gemini/client';
+import { fetchDebrief, logRating } from '../../src/gemini/client';
 import type { DebriefResult, DebriefTip } from '../../src/data/types';
 import { getDebriefStore, clearDebriefStore, type DebriefStore } from '../../src/state/debriefData';
 import missionsData from '../../src/data/missions.json';
@@ -137,6 +137,7 @@ export default function DebriefScreen() {
   const [openIndex, setOpenIndex] = useState(0);
   const [wordsSheetOpen, setWordsSheetOpen] = useState(false);
   const [wordsSheetMounted, setWordsSheetMounted] = useState(false);
+  const [rating, setRating] = useState<'up' | 'down' | null>(null);
   const calledRef = useRef(false);
 
   function call(s: DebriefStore) {
@@ -294,6 +295,30 @@ export default function DebriefScreen() {
           })}
         </View>
 
+        {/* Session rating */}
+        <View style={s.ratingRow}>
+          <TouchableOpacity
+            style={[s.thumbBtn, rating === 'up' && s.thumbBtnActive]}
+            onPress={() => {
+              setRating('up');
+              logRating({ missionId, rating: 'up' });
+            }}
+            testID="thumb-up"
+          >
+            <Text style={s.thumbIcon}>👍</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[s.thumbBtn, rating === 'down' && s.thumbBtnActive]}
+            onPress={() => {
+              setRating('down');
+              logRating({ missionId, rating: 'down' });
+            }}
+            testID="thumb-down"
+          >
+            <Text style={s.thumbIcon}>👎</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Practise more — picks a random sibling mission; falls back to current if only one in location */}
         <View style={s.footer}>
           <TouchableOpacity
@@ -389,8 +414,20 @@ const s = StyleSheet.create({
   feedbackQuote: { fontSize: 13, color: '#1a1a1a', flex: 1 },
   speakerDisabled: { fontSize: 14, opacity: 0.3, paddingTop: 1 },
   feedbackWhy: { fontSize: 13, color: '#555', marginTop: 2 },
+  // Rating
+  ratingRow: {
+    flexDirection: 'row', justifyContent: 'center', gap: 24,
+    paddingTop: 28, paddingBottom: 4,
+  },
+  thumbBtn: {
+    width: 56, height: 56, borderRadius: 28,
+    borderWidth: 1, borderColor: '#e0e0e0',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  thumbBtnActive: { borderColor: '#1a1a1a', backgroundColor: '#f5f5f5' },
+  thumbIcon: { fontSize: 24 },
   // Footer
-  footer: { paddingHorizontal: 16, paddingTop: 32 },
+  footer: { paddingHorizontal: 16, paddingTop: 16 },
   practiseBtn: {
     borderWidth: 1,
     borderColor: '#1a1a1a',

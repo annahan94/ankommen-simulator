@@ -191,6 +191,76 @@ async function handleDebrief(apiKey: string, body: Record<string, string>, res: 
   res.json({ status: 'ok', result: sanitiseObject(result.data) });
 }
 
+// --- Prompt 3: hint ---
+
+const HINT_SCHEMA = {
+  type: 'object',
+  properties: { learning: { type: 'string' } },
+  required: ['learning'],
+};
+
+function buildHintPrompt(body: Record<string, string>): string {
+  const { learningLanguageName, npcRoleEn, locationEn, city, addressForm, transcript, openTasks, vocab } = body;
+  return (
+    `You help a learner of ${learningLanguageName} in a role-play at a ${locationEn} in ${city}. Suggest the one thing they could say next.\n\n` +
+    `Conversation so far (L = learner, N = ${npcRoleEn}):\n${transcript}\n\n` +
+    `Tasks still open:\n${openTasks}\n\n` +
+    `Useful phrases for this mission:\n${vocab}\n\n` +
+    `The learner addresses the ${npcRoleEn} with ${addressForm}.\n\n` +
+    `Write one short line in ${learningLanguageName} that the learner could say now. It answers the NPC's last line and moves one open task forward. Short and natural for ${city}, using ${addressForm}.\n\n` +
+    `No explanations, no language other than ${learningLanguageName}, no translations.\n\n` +
+    `Reply with JSON only:\n{"learning": ""}`
+  );
+}
+
+async function handleHint(apiKey: string, body: Record<string, string>, res: VercelResponse): Promise<void> {
+  const prompt = buildHintPrompt(body);
+  const gap = hasUnfilledPlaceholder(prompt);
+  if (gap) {
+    res.status(500).json({ error: `unfilled placeholder: ${gap}` });
+    return;
+  }
+  const result = await callFlash(apiKey, prompt, HINT_SCHEMA);
+  if (!result.ok) {
+    res.status(200).json({ status: 'refused' });
+    return;
+  }
+  res.json({ status: 'ok', result: result.data });
+}
+
+// --- Prompt 4: bubble translation ---
+
+const TRANSLATION_SCHEMA = {
+  type: 'object',
+  properties: { translation: { type: 'string' } },
+  required: ['translation'],
+};
+
+function buildTranslationPrompt(body: Record<string, string>): string {
+  const { translationLanguageName, npcRoleEn, locationEn, city, npcLine, regionalisms } = body;
+  return (
+    `Translate this line into natural ${translationLanguageName}, as people would actually say it. It was spoken by a ${npcRoleEn} at a ${locationEn} in ${city}. Keep it short. Translate only; add no explanations. Keep ${city}'s own words for food and drink untranslated (${regionalisms}) where speakers of ${translationLanguageName} living in ${city} use them too.\n\n` +
+    `Line: ${npcLine}\n\n` +
+    `${ENGLISH_STYLE_RULES}\n\n` +
+    `Reply with JSON only:\n{"translation": ""}`
+  );
+}
+
+async function handleTranslation(apiKey: string, body: Record<string, string>, res: VercelResponse): Promise<void> {
+  const prompt = buildTranslationPrompt(body);
+  const gap = hasUnfilledPlaceholder(prompt);
+  if (gap) {
+    res.status(500).json({ error: `unfilled placeholder: ${gap}` });
+    return;
+  }
+  const result = await callFlash(apiKey, prompt, TRANSLATION_SCHEMA);
+  if (!result.ok) {
+    res.status(200).json({ status: 'refused' });
+    return;
+  }
+  res.json({ status: 'ok', result: sanitiseObject(result.data) });
+}
+
 // --- Rating log ---
 
 function handleRatingLog(body: Record<string, string>, res: VercelResponse): void {
@@ -218,6 +288,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   if (type === 'turn-check') return handleTurnCheck(apiKey, body, res);
   if (type === 'debrief') return handleDebrief(apiKey, body, res);
+  if (type === 'hint') return handleHint(apiKey, body, res);
+  if (type === 'translation') return handleTranslation(apiKey, body, res);
   if (type === 'rating-log') return void handleRatingLog(body, res);
 
   res.status(400).json({ error: 'unknown type' });
