@@ -89,7 +89,7 @@ async function handleTurnCheck(apiKey: string, body: Record<string, string>, res
     `- Any wording counts, including imperfect ${learningLanguageName}, as long as the meaning is clear.\n` +
     `- A reasonable substitute after a complication counts, for example a different milk when the one they asked for has run out.\n` +
     `- If you are not sure, do not mark the task complete. It can still be marked on a later turn.\n` +
-    `- npcSaidGoodbye is true only if the NPC's most recent line is a farewell of any kind.\n` +
+    `- npcSaidGoodbye is true if the NPC's most recent line is a farewell of any kind, including any send-off that signals the transaction is complete and the customer is leaving — for example "Guten Appetit", "Lass es dir schmecken", "Schönen Tag noch", "Viel Spaß", "Alles Gute", or any equivalent phrase that dismisses the customer.\n` +
     `- npcLanguageOk is false only if the NPC's most recent line is mostly in a language other than ${learningLanguageName}. Names, brands and single borrowed words such as "okay" or "Latte" do not count.\n\n` +
     `Reply with JSON only:\n{"completedTaskIds": [], "npcSaidGoodbye": false, "npcLanguageOk": true}`;
 
