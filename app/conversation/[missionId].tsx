@@ -596,6 +596,7 @@ const s = StyleSheet.create({
   appBar: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 12,
+    zIndex: 10, backgroundColor: '#fff',
   },
   close: { fontSize: 18 },
   appBarTitles: { flex: 1 },
@@ -632,6 +633,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc',
     backgroundColor: '#fff',
+    zIndex: 10,
   },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   footerSideBtn: { flex: 1 },
