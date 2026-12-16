@@ -66,6 +66,7 @@ const s = StyleSheet.create({
   flex: { flex: 1, backgroundColor: '#fff' },
   appBar: {
     paddingHorizontal: 16, height: 64, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#fff', zIndex: 1,
   },
   appBarTitle: { fontSize: 18, fontWeight: '600' },
   appBarSubtitle: { fontSize: 11, color: '#888', marginTop: 2 },

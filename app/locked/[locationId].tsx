@@ -47,6 +47,7 @@ const s = StyleSheet.create({
   appBar: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 16, height: 64, gap: 12,
+    backgroundColor: '#fff', zIndex: 1,
   },
   backArrow: { fontSize: 22 },
   appBarTitle: { flex: 1, fontSize: 18, fontWeight: '600' },

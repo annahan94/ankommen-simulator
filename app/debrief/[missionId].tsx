@@ -370,6 +370,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
     height: 64,
     gap: 8,
+    backgroundColor: '#fff',
+    zIndex: 1,
   },
   appBarBtn: { padding: 8, minWidth: 48, alignItems: 'center' },
   appBarBtnText: { fontSize: 18, color: '#1a1a1a' },
