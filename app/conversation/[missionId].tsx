@@ -72,6 +72,7 @@ export default function ConversationScreen() {
   const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(new Set());
   const [showTick, setShowTick] = useState(false);
   const [taskSheetOpen, setTaskSheetOpen] = useState(false);
+  const [contentAreaHeight, setContentAreaHeight] = useState(0);
   const [npcSaidGoodbye, setNpcSaidGoodbye] = useState(false);
 
   // Hint (3.4)
@@ -677,7 +678,7 @@ export default function ConversationScreen() {
         </View>
       )}
 
-      <View style={s.contentArea}>
+      <View style={s.contentArea} onLayout={(e) => setContentAreaHeight(e.nativeEvent.layout.height)}>
         <ScrollView ref={scrollViewRef} style={s.flex} contentContainerStyle={s.bubbleList}>
           {allBubbles.map(b => {
             const isNpc = b.speaker === 'npc';
@@ -749,7 +750,7 @@ export default function ConversationScreen() {
           tasks={mission.tasks}
           completedTaskIds={completedTaskIds}
           vocab={mission.vocab}
-          topOffset={64}
+          containerHeight={contentAreaHeight}
         />
       </View>
 
