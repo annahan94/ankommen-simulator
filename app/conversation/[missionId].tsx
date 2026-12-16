@@ -701,10 +701,7 @@ export default function ConversationScreen() {
                   <View style={s.npcBubble}>
                     <Text style={s.bubbleText}>{b.text}</Text>
                   </View>
-                  {translationShown && translationFetching && (
-                    <ActivityIndicator size="small" color="#bbb" style={s.translationSpinner} />
-                  )}
-                  {translationShown && translationText && !translationFetching && (
+                  {translationShown && translationText && (
                     <Text style={s.translationText}>{translationText}</Text>
                   )}
                   <View style={s.npcIconRow}>
@@ -722,13 +719,15 @@ export default function ConversationScreen() {
                       <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
                     </TouchableOpacity>
                     {!isPending && (
-                      <TouchableOpacity
-                        onPress={() => void handleTranslationToggle(b.id, b.text)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        testID={`globe-btn-${b.id}`}
-                      >
-                        <Text style={[s.globeIcon, translationShown && s.globeIconActive]}>🌐</Text>
-                      </TouchableOpacity>
+                      translationFetching
+                        ? <ActivityIndicator size="small" color="#bbb" style={s.globeSpinner} />
+                        : <TouchableOpacity
+                            onPress={() => void handleTranslationToggle(b.id, b.text)}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            testID={`globe-btn-${b.id}`}
+                          >
+                            <Text style={[s.globeIcon, translationShown && s.globeIconActive]}>🌐</Text>
+                          </TouchableOpacity>
                     )}
                   </View>
                 </View>
@@ -841,7 +840,7 @@ const s = StyleSheet.create({
   },
   npcIconRow: { flexDirection: 'row', gap: 12, marginTop: 4, paddingHorizontal: 2 },
   translationText: { fontSize: 13, color: '#555', marginTop: 4, paddingHorizontal: 2 },
-  translationSpinner: { alignSelf: 'flex-start', marginTop: 6 },
+  globeSpinner: { width: 20, height: 20 },
   globeIcon: { fontSize: 14, color: '#bbb' },
   globeIconActive: { color: '#1A1A1A' },
   hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
