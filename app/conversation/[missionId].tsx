@@ -749,6 +749,7 @@ export default function ConversationScreen() {
           tasks={mission.tasks}
           completedTaskIds={completedTaskIds}
           vocab={mission.vocab}
+          topOffset={64}
         />
       </View>
 

@@ -8,12 +8,14 @@ type Props = {
   tasks: Task[];
   completedTaskIds: Set<string>;
   vocab?: VocabItem[];
+  topOffset?: number;
 };
 
 const SHEET_HEIGHT = 320;
 
-export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds, vocab }: Props) {
+export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds, vocab, topOffset = 0 }: Props) {
   const windowHeight = Dimensions.get('window').height;
+  const fullY = topOffset;
   const translateY = useRef(new Animated.Value(windowHeight)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const [activeTab, setActiveTab] = useState<'tasks' | 'vocab'>('tasks');
@@ -27,14 +29,14 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
       startY.current = currentY.current;
     },
     onPanResponderMove: (_, { dy }) => {
-      translateY.setValue(Math.max(0, startY.current + dy));
+      translateY.setValue(Math.max(fullY, startY.current + dy));
     },
     onPanResponderRelease: (_, { dy, vy }) => {
       const partialY = windowHeight - SHEET_HEIGHT;
-      const finalY = Math.max(0, startY.current + dy);
+      const finalY = Math.max(fullY, startY.current + dy);
       let target: number;
-      if (vy < -0.5 || finalY < partialY / 2) {
-        target = 0;
+      if (vy < -0.5 || finalY < (fullY + partialY) / 2) {
+        target = fullY;
       } else if (vy > 0.5 || finalY > partialY + SHEET_HEIGHT / 2) {
         target = windowHeight;
       } else {
