@@ -14,12 +14,12 @@ type Props = {
 const SHEET_HEIGHT = 320;
 
 export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds, vocab, containerHeight }: Props) {
-  const translateY = useRef(new Animated.Value(containerHeight)).current;
+  const translateY = useRef(new Animated.Value(99999)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const [activeTab, setActiveTab] = useState<'tasks' | 'vocab'>('tasks');
 
-  const currentY = useRef(containerHeight);
-  const startY = useRef(containerHeight);
+  const currentY = useRef(99999);
+  const startY = useRef(99999);
 
   const panResponder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -46,6 +46,15 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
     },
   })).current;
 
+  // Snap to closed position instantly when containerHeight is first measured.
+  // Keeps the sheet off-screen until layout is known, avoiding the boot-time slide.
+  useEffect(() => {
+    if (containerHeight === 0) return;
+    translateY.setValue(containerHeight);
+    currentY.current = containerHeight;
+  }, [containerHeight]);
+
+  // Animate open/close only.
   useEffect(() => {
     if (containerHeight === 0) return;
     const target = open ? containerHeight - SHEET_HEIGHT : containerHeight;
@@ -62,7 +71,7 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
         useNativeDriver: true,
       }),
     ]).start();
-  }, [open, containerHeight]);
+  }, [open]);
 
   return (
     <>
