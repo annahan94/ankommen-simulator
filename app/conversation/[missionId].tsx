@@ -82,6 +82,7 @@ export default function ConversationScreen() {
   // Bubble translation (3.5)
   const [translationCache, setTranslationCache] = useState<Record<string, string>>({});
   const [translationVisible, setTranslationVisible] = useState<Set<string>>(new Set());
+  const [translationLoading, setTranslationLoading] = useState<Set<string>>(new Set());
 
   // Refs
   const pendingNpcTextRef = useRef('');
@@ -604,6 +605,7 @@ export default function ConversationScreen() {
     setTranslationVisible(prev => new Set(prev).add(bubbleId));
     if (translationCache[bubbleId]) return; // already fetched
     if (!mission || !location) return;
+    setTranslationLoading(prev => new Set(prev).add(bubbleId));
     const text = await fetchTranslation({
       translationLanguageName: 'British English',
       npcRoleEn: npcRoleEnRef.current,
@@ -612,6 +614,7 @@ export default function ConversationScreen() {
       npcLine,
       regionalisms: mission.regionalisms.join(', '),
     });
+    setTranslationLoading(prev => { const s = new Set(prev); s.delete(bubbleId); return s; });
     if (text) {
       setTranslationCache(prev => ({ ...prev, [bubbleId]: text }));
     }
@@ -692,12 +695,16 @@ export default function ConversationScreen() {
               const isPending = b.id === 'npc-pending';
               const translationText = translationCache[b.id];
               const translationShown = translationVisible.has(b.id);
+              const translationFetching = translationLoading.has(b.id);
               return (
                 <View key={b.id} style={s.npcBubbleWrap}>
                   <View style={s.npcBubble}>
                     <Text style={s.bubbleText}>{b.text}</Text>
                   </View>
-                  {translationShown && translationText && (
+                  {translationShown && translationFetching && (
+                    <ActivityIndicator size="small" color="#bbb" style={s.translationSpinner} />
+                  )}
+                  {translationShown && translationText && !translationFetching && (
                     <Text style={s.translationText}>{translationText}</Text>
                   )}
                   <View style={s.npcIconRow}>
@@ -834,6 +841,7 @@ const s = StyleSheet.create({
   },
   npcIconRow: { flexDirection: 'row', gap: 12, marginTop: 4, paddingHorizontal: 2 },
   translationText: { fontSize: 13, color: '#555', marginTop: 4, paddingHorizontal: 2 },
+  translationSpinner: { alignSelf: 'flex-start', marginTop: 6 },
   globeIcon: { fontSize: 14, color: '#bbb' },
   globeIconActive: { color: '#1A1A1A' },
   hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
