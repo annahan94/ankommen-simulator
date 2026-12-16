@@ -264,6 +264,7 @@ export default function ConversationScreen() {
                     ...prev,
                     { id: `l-${Date.now()}`, speaker: 'learner', text: lText },
                   ]);
+                  setTimeout(() => setTaskSheetOpen(false), 400);
                   setHintText(null);
                   // Fire turn check immediately after learner line — faster than waiting for NPC
                   const checkTranscript = transcriptRef.current;
