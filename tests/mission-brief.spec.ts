@@ -18,7 +18,7 @@ test.describe('mission brief — cafe-order-coffee', () => {
   });
 
   test('vocab sheet shows first word', async ({ page }) => {
-    await page.getByText('Vocabulary list ›').click();
+    await page.getByRole('button', { name: 'Vocabulary' }).click();
     await expect(page.getByText('der Cappuccino')).toBeVisible({ timeout: 5000 });
   });
 });

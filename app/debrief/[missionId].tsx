@@ -5,6 +5,7 @@ import { Text } from 'tamagui';
 import { fetchDebrief, logRating } from '../../src/gemini/client';
 import type { DebriefResult, DebriefTip } from '../../src/data/types';
 import { getDebriefStore, clearDebriefStore, type DebriefStore } from '../../src/state/debriefData';
+import { APP_NAME } from '../../constants/app';
 import missionsData from '../../src/data/missions.json';
 
 function pickNextMission(currentMissionId: string, locationId: string): string {
@@ -321,7 +322,7 @@ export default function DebriefScreen() {
             </TouchableOpacity>
           </View>
           {rating !== null && (
-            <Text style={s.ratingConfirm}>Thank you. Your feedback helps improve Ankommen.</Text>
+            <Text style={s.ratingConfirm}>Thank you. Your feedback helps improve {APP_NAME}.</Text>
           )}
         </View>
 

@@ -398,10 +398,10 @@ export default function ConversationScreen() {
     };
   }, [phase, missionId]);
 
-  // Auto-scroll to latest bubble whenever content changes
+  // Auto-scroll to latest bubble whenever content changes (including hint)
   useEffect(() => {
     scrollViewRef.current?.scrollToEnd({ animated: true });
-  }, [bubbles, learnerTranscript, pendingNpcText]);
+  }, [bubbles, learnerTranscript, pendingNpcText, hintText]);
 
   // Tick animation: flash green tick for 1.5s when a new task completes
   useEffect(() => {
@@ -758,9 +758,10 @@ export default function ConversationScreen() {
             {(() => {
               const allDone = mission.tasks.length > 0 && completedTaskIds.size >= mission.tasks.length;
               const green = allDone || showTick;
+              const filled = taskSheetOpen || green;
               return (
-                <View style={[s.missionBadge, green && s.missionBadgeTick]}>
-                  <Text style={s.missionBadgeSymbol}>
+                <View style={[s.missionBadge, taskSheetOpen && !green && s.missionBadgeActive, green && s.missionBadgeTick]}>
+                  <Text style={[s.missionBadgeSymbol, filled && s.missionBadgeSymbolFilled]}>
                     {green ? '✓' : String(mission.tasks.length - completedTaskIds.size)}
                   </Text>
                 </View>
@@ -774,7 +775,7 @@ export default function ConversationScreen() {
             disabled={hintLoading}
             testID="hint-btn"
           >
-            <View style={[s.hintBadge, hintText !== null && s.hintBadgeActive]}>
+            <View style={s.hintBadge}>
               {hintLoading
                 ? <ActivityIndicator size="small" color="#555" />
                 : <Text style={s.hintBadgeIcon}>💡</Text>
@@ -874,11 +875,13 @@ const s = StyleSheet.create({
   missionBtn: { alignItems: 'center', width: 56 },
   missionBadge: {
     width: 32, height: 32, borderRadius: 16,
-    backgroundColor: '#1A1A1A',
+    borderWidth: 1.5, borderColor: '#1A1A1A',
     alignItems: 'center', justifyContent: 'center',
   },
-  missionBadgeTick: { backgroundColor: '#2e7d32' },
-  missionBadgeSymbol: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  missionBadgeActive: { backgroundColor: '#1A1A1A' },
+  missionBadgeTick: { backgroundColor: '#2e7d32', borderColor: '#2e7d32' },
+  missionBadgeSymbol: { fontSize: 14, fontWeight: '700', color: '#1A1A1A' },
+  missionBadgeSymbolFilled: { color: '#fff' },
   missionLabel: { fontSize: 10, color: '#555', marginTop: 3 },
   contentArea: { flex: 1, position: 'relative' },
   finishBtn: { fontSize: 15, fontWeight: '600', color: '#555' },

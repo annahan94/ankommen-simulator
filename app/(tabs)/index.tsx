@@ -35,7 +35,7 @@ export default function MapScreen() {
               style={[s.locItem, isLeft ? s.left : s.right]}
               onPress={onPress}
             >
-              <View style={s.iconWrap} accessibilityLabel={undefined}>
+              <View style={[s.iconWrap, loc.locked && s.iconWrapLocked]} accessibilityLabel={undefined}>
                 <Text style={s.iconEmoji}>
                   {loc.locked ? '🔒' : (loc.emoji ?? '?')}
                 </Text>
@@ -95,6 +95,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#fff',
   },
+  iconWrapLocked: { borderColor: '#ccc' },
   iconEmoji: { fontSize: 22 },
   locLabel: { fontSize: 12, fontWeight: '500', marginTop: 4, textAlign: 'center' },
   dimmed: { opacity: 0.4 },

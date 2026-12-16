@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Dimensions, PanResponder, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Task, VocabItem } from '../data/types';
 
 type Props = {
@@ -13,14 +13,45 @@ type Props = {
 const SHEET_HEIGHT = 320;
 
 export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds, vocab }: Props) {
-  const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
+  const windowHeight = Dimensions.get('window').height;
+  const translateY = useRef(new Animated.Value(windowHeight)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const [activeTab, setActiveTab] = useState<'tasks' | 'vocab'>('tasks');
 
+  const currentY = useRef(windowHeight);
+  const startY = useRef(windowHeight);
+
+  const panResponder = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => {
+      startY.current = currentY.current;
+    },
+    onPanResponderMove: (_, { dy }) => {
+      translateY.setValue(Math.max(0, startY.current + dy));
+    },
+    onPanResponderRelease: (_, { dy, vy }) => {
+      const partialY = windowHeight - SHEET_HEIGHT;
+      const finalY = Math.max(0, startY.current + dy);
+      let target: number;
+      if (vy < -0.5 || finalY < partialY / 2) {
+        target = 0;
+      } else if (vy > 0.5 || finalY > partialY + SHEET_HEIGHT / 2) {
+        target = windowHeight;
+      } else {
+        target = partialY;
+      }
+      currentY.current = target;
+      Animated.spring(translateY, { toValue: target, useNativeDriver: true, bounciness: 0 }).start();
+      if (target === windowHeight) onOpenChange(false);
+    },
+  })).current;
+
   useEffect(() => {
+    const target = open ? windowHeight - SHEET_HEIGHT : windowHeight;
+    currentY.current = target;
     Animated.parallel([
       Animated.timing(translateY, {
-        toValue: open ? 0 : SHEET_HEIGHT,
+        toValue: target,
         duration: 280,
         useNativeDriver: true,
       }),
@@ -45,9 +76,9 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
       {/* Sheet panel */}
       <Animated.View
         pointerEvents={open ? 'auto' : 'none'}
-        style={[s.sheet, { transform: [{ translateY }] }]}
+        style={[s.sheet, { height: windowHeight, transform: [{ translateY }] }]}
       >
-        <View style={s.handleBar}>
+        <View style={s.handleBar} {...panResponder.panHandlers}>
           <View style={s.handle} />
         </View>
         {vocab && vocab.length > 0 && (
@@ -104,7 +135,6 @@ const s = StyleSheet.create({
   sheet: {
     position: 'absolute',
     left: 0, right: 0, bottom: 0,
-    height: SHEET_HEIGHT,
     backgroundColor: '#fff',
     borderTopLeftRadius: 16, borderTopRightRadius: 16,
     shadowColor: '#000',
