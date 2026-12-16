@@ -65,8 +65,7 @@ export default function MapScreen() {
 const s = StyleSheet.create({
   flex: { flex: 1, backgroundColor: '#fff' },
   appBar: {
-    paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12,
-    alignItems: 'center',
+    paddingHorizontal: 16, height: 64, justifyContent: 'center', alignItems: 'center',
   },
   appBarTitle: { fontSize: 18, fontWeight: '600' },
   appBarSubtitle: { fontSize: 11, color: '#888', marginTop: 2 },
