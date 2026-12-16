@@ -905,7 +905,7 @@ const s = StyleSheet.create({
   missionBadgeSymbol: { fontSize: 14, fontWeight: '700', color: '#1A1A1A' },
   missionBadgeSymbolFilled: { color: '#fff' },
   missionLabel: { fontSize: 10, color: '#555', marginTop: 3 },
-  contentArea: { flex: 1, position: 'relative' },
+  contentArea: { flex: 1, position: 'relative', overflow: 'hidden' },
   finishBtn: { fontSize: 15, fontWeight: '600', color: '#555' },
   finishBtnEmphasis: { color: '#C62828' },
 });
