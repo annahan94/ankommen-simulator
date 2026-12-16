@@ -20,6 +20,12 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
 
   const currentY = useRef(99999);
   const startY = useRef(99999);
+  const containerHeightRef = useRef(containerHeight);
+  const openRef = useRef(open);
+
+  // Keep refs current so PanResponder (created once) always reads the latest values.
+  useEffect(() => { containerHeightRef.current = containerHeight; });
+  useEffect(() => { openRef.current = open; });
 
   const panResponder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -30,28 +36,31 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
       translateY.setValue(Math.max(0, startY.current + dy));
     },
     onPanResponderRelease: (_, { dy, vy }) => {
-      const partialY = containerHeight - SHEET_HEIGHT;
+      const ch = containerHeightRef.current;
+      const partialY = ch - SHEET_HEIGHT;
       const finalY = Math.max(0, startY.current + dy);
       let target: number;
       if (vy < -0.5 || finalY < partialY / 2) {
         target = 0;
       } else if (vy > 0.5 || finalY > partialY + SHEET_HEIGHT / 2) {
-        target = containerHeight;
+        target = ch;
       } else {
         target = partialY;
       }
       currentY.current = target;
       Animated.spring(translateY, { toValue: target, useNativeDriver: true, bounciness: 0 }).start();
-      if (target === containerHeight) onOpenChange(false);
+      if (target === ch) onOpenChange(false);
     },
   })).current;
 
-  // Snap to closed position instantly when containerHeight is first measured.
-  // Keeps the sheet off-screen until layout is known, avoiding the boot-time slide.
+  // Snap to the correct position when containerHeight changes (e.g. layout recalculation).
+  // Must respect open state — always snapping to closed caused the sheet to collapse on
+  // any re-render that produced a fractional layout delta while the sheet was open.
   useEffect(() => {
     if (containerHeight === 0) return;
-    translateY.setValue(containerHeight);
-    currentY.current = containerHeight;
+    const target = openRef.current ? containerHeight - SHEET_HEIGHT : containerHeight;
+    translateY.setValue(target);
+    currentY.current = target;
   }, [containerHeight]);
 
   // Animate open/close only.
