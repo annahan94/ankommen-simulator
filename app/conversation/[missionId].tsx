@@ -606,7 +606,10 @@ export default function ConversationScreen() {
       vocab: getVocabString(missionId),
     });
     setHintLoading(false);
-    if (text) setHintText(text);
+    if (text) {
+      setHintText(text);
+      setTaskSheetOpen(false);
+    }
   }
 
   // --- Translation toggle (3.5) ---
