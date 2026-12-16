@@ -36,11 +36,11 @@ export default function MapScreen() {
               onPress={onPress}
             >
               <View style={s.iconWrap} accessibilityLabel={undefined}>
-                <Text style={[s.iconEmoji, loc.locked && s.dimmed]}>
-                  {loc.emoji ?? '?'}
+                <Text style={s.iconEmoji}>
+                  {loc.locked ? '🔒' : (loc.emoji ?? '?')}
                 </Text>
               </View>
-              <Text style={[s.locLabel, loc.locked && s.dimmed]}>
+              <Text style={s.locLabel}>
                 {loc.name.de ?? loc.id}
               </Text>
             </TouchableOpacity>

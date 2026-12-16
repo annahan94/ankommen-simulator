@@ -129,7 +129,7 @@ const count = async (page: Page, entry: string) => (await log(page)).filter(x =>
 const set = (page: Page, v: Partial<Fake>) => page.evaluate(x => void Object.assign(window.fake, x), v);
 const tracks = (page: Page) => page.evaluate(() => window.fake.tracks.map(t => t.readyState));
 const speakBtn = (page: Page) => page.getByText('Speak').last();
-const sendBtn = (page: Page) => page.getByText('■ Send');
+const sendBtn = (page: Page) => page.getByText('■ Stop');
 
 async function record(page: Page) {
   await speakBtn(page).click();

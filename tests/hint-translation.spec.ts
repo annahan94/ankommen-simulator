@@ -117,9 +117,9 @@ test.describe('hint', () => {
 
     // Simulate a learner turn: speak then send
     await page.getByText('🎙  Speak').click();
-    await page.getByText('■ Send').waitFor();
+    await page.getByText('■ Stop').waitFor();
     await page.waitForTimeout(350);
-    await page.getByText('■ Send').click();
+    await page.getByText('■ Stop').click();
 
     // Ghost bubble should clear after the learner finalises
     await expect(page.getByTestId('hint-bubble')).not.toBeVisible({ timeout: 5000 });

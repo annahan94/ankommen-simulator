@@ -19,7 +19,7 @@ import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
 
 type Phase = 'checking' | 'permission' | 'connecting' | 'failed' | 'active';
-type SpeakPhase = 'idle' | 'recording';
+type SpeakPhase = 'idle' | 'recording' | 'transcribing';
 
 type Bubble = {
   id: string;
@@ -292,6 +292,7 @@ export default function ConversationScreen() {
             },
             onLearnerTranscript(text) {
               if (cancelled && !handedOff) return;
+              setSpeakPhase('idle');
               learnerFinalizedRef.current = false;
               learnerTranscriptRef.current += text;
               trackerLearnerRef.current += text;
@@ -453,8 +454,8 @@ export default function ConversationScreen() {
     } else {
       const rawBytes = micRef.current?.stop() ?? new Uint8Array(0);
       micRef.current = null;
-      setSpeakPhase('idle');
       if (rawBytes.length > 0 && sessionRef.current) {
+        setSpeakPhase('transcribing');
         const trimmed = trimSilence(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
         const bytes = trimmed.length > 0 ? new Uint8Array(trimmed.buffer) : rawBytes;
         if (interruptedRef.current) {
@@ -465,6 +466,8 @@ export default function ConversationScreen() {
         } else {
           sessionRef.current.sendAudio(bytes, nextNote());
         }
+      } else {
+        setSpeakPhase('idle');
       }
     }
   }, [speakPhase, isNpcPlaying, stopNpcAudio]);
@@ -624,7 +627,6 @@ export default function ConversationScreen() {
       : []),
   ];
 
-  const speakLabel = speakPhase === 'recording' ? '■ Send' : '🎙  Speak';
 
   return (
     <View style={s.flex}>
@@ -732,24 +734,25 @@ export default function ConversationScreen() {
               </View>
             );
           })}
+          {hintText !== null && (
+            <View style={s.hintBubbleWrap} testID="hint-bubble">
+              <Text style={s.hintSuggestionLabel}>💡 Suggestion</Text>
+              <View style={s.hintBubble}>
+                <Text style={s.hintBubbleText}>{hintText}</Text>
+              </View>
+            </View>
+          )}
         </ScrollView>
         <TasksSheet
           open={taskSheetOpen}
           onOpenChange={setTaskSheetOpen}
           tasks={mission.tasks}
           completedTaskIds={completedTaskIds}
+          vocab={mission.vocab}
         />
       </View>
 
       <View style={s.footer}>
-        {hintText !== null && (
-          <View style={s.hintBubbleRow} testID="hint-bubble">
-            <View style={s.hintBubble}>
-              <Text style={s.hintBubbleText}>{hintText}</Text>
-            </View>
-            <Text style={[s.speakerIcon, { opacity: 0.3 }]}>🔇</Text>
-          </View>
-        )}
         <View style={s.footerRow}>
           <TouchableOpacity style={s.missionBtn} onPress={() => setTaskSheetOpen(o => !o)}>
             {(() => {
@@ -766,18 +769,28 @@ export default function ConversationScreen() {
             <Text style={s.missionLabel}>Mission</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[s.hintBtn, (hintLoading) && s.hintBtnLoading]}
+            style={s.hintBtn}
             onPress={() => void handleHint()}
             disabled={hintLoading}
             testID="hint-btn"
           >
-            {hintLoading
-              ? <ActivityIndicator size="small" color="#555" />
-              : <Text style={s.hintBtnLabel}>Hint</Text>
-            }
+            <View style={[s.hintBadge, hintText !== null && s.hintBadgeActive]}>
+              {hintLoading
+                ? <ActivityIndicator size="small" color="#555" />
+                : <Text style={s.hintBadgeIcon}>💡</Text>
+              }
+            </View>
+            <Text style={s.hintLabel}>Hint</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.speakBtn} onPress={handleSpeak}>
-            <Text style={s.speakBtnText}>{speakLabel}</Text>
+          <TouchableOpacity
+            style={s.speakBtn}
+            onPress={speakPhase !== 'transcribing' ? handleSpeak : undefined}
+            disabled={speakPhase === 'transcribing'}
+          >
+            {speakPhase === 'transcribing'
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Text style={s.speakBtnText}>{speakPhase === 'recording' ? '■ Stop' : '🎙  Speak'}</Text>
+            }
           </TouchableOpacity>
         </View>
       </View>
@@ -820,18 +833,22 @@ const s = StyleSheet.create({
   translationText: { fontSize: 13, color: '#555', marginTop: 4, paddingHorizontal: 2 },
   globeIcon: { fontSize: 14, color: '#bbb' },
   globeIconActive: { color: '#1A1A1A' },
-  hintBubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 10 },
+  hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
+  hintSuggestionLabel: { fontSize: 11, color: '#888', marginBottom: 4 },
   hintBubble: {
-    flex: 1, backgroundColor: '#FFF8E1', borderRadius: 16, borderWidth: 1, borderColor: '#FFE082',
-    paddingHorizontal: 14, paddingVertical: 10,
+    borderWidth: 1.5, borderColor: '#ccc', borderStyle: 'dashed', borderRadius: 16,
+    paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fafafa',
   },
-  hintBubbleText: { fontSize: 15, lineHeight: 22, color: '#1A1A1A' },
-  hintBtn: {
-    flex: 1, height: 44, borderWidth: 1, borderColor: '#ccc', borderRadius: 24,
+  hintBubbleText: { fontSize: 15, lineHeight: 22, color: '#555' },
+  hintBtn: { alignItems: 'center', width: 56 },
+  hintBadge: {
+    width: 32, height: 32, borderRadius: 16,
+    borderWidth: 1.5, borderColor: '#1A1A1A',
     alignItems: 'center', justifyContent: 'center',
   },
-  hintBtnLoading: { borderColor: '#e0e0e0' },
-  hintBtnLabel: { fontSize: 15, color: '#1A1A1A' },
+  hintBadgeActive: { backgroundColor: '#1A1A1A' },
+  hintBadgeIcon: { fontSize: 16 },
+  hintLabel: { fontSize: 10, color: '#555', marginTop: 3 },
   learnerBubbleRow: { alignSelf: 'flex-end', maxWidth: '85%' },
   learnerBubble: {
     backgroundColor: '#1A1A1A', borderRadius: 16,
@@ -850,7 +867,7 @@ const s = StyleSheet.create({
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   footerSideBtn: { flex: 1 },
   speakBtn: {
-    flex: 2, backgroundColor: '#1A1A1A', borderRadius: 24,
+    flex: 1, backgroundColor: '#1A1A1A', borderRadius: 24,
     paddingVertical: 14, alignItems: 'center',
   },
   speakBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },

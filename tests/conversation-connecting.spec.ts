@@ -178,11 +178,11 @@ test.describe('conversation — cafe-order-coffee', () => {
 
     // Tap Speak to start recording
     await page.getByText('Speak').click();
-    await expect(page.getByText('■ Send')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('■ Stop')).toBeVisible({ timeout: 3000 });
 
     // Brief recording, then tap to send
     await page.waitForTimeout(200);
-    await page.getByText('■ Send').click();
+    await page.getByText('■ Stop').click();
 
     // Learner bubble appears
     await expect(page.getByText(LEARNER_TURN)).toBeVisible({ timeout: 8000 });
@@ -261,9 +261,9 @@ test.describe('conversation — cafe-order-coffee', () => {
     await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
 
     await page.getByText('Speak').click();
-    await expect(page.getByText('■ Send')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('■ Stop')).toBeVisible({ timeout: 3000 });
     await page.waitForTimeout(200);
-    await page.getByText('■ Send').click();
+    await page.getByText('■ Stop').click();
 
     await expect(page.getByText(NPC_TURN_2)).toBeVisible({ timeout: 8000 });
 

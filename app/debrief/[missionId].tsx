@@ -296,27 +296,33 @@ export default function DebriefScreen() {
         </View>
 
         {/* Session rating */}
-        <View style={s.ratingRow}>
-          <TouchableOpacity
-            style={[s.thumbBtn, rating === 'up' && s.thumbBtnActive]}
-            onPress={() => {
-              setRating('up');
-              logRating({ missionId, rating: 'up' });
-            }}
-            testID="thumb-up"
-          >
-            <Text style={s.thumbIcon}>👍</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[s.thumbBtn, rating === 'down' && s.thumbBtnActive]}
-            onPress={() => {
-              setRating('down');
-              logRating({ missionId, rating: 'down' });
-            }}
-            testID="thumb-down"
-          >
-            <Text style={s.thumbIcon}>👎</Text>
-          </TouchableOpacity>
+        <View style={s.ratingSection}>
+          <Text style={s.ratingHeading}>How was the session?</Text>
+          <View style={s.ratingRow}>
+            <TouchableOpacity
+              style={[s.thumbBtn, rating === 'up' && s.thumbBtnActive]}
+              onPress={() => {
+                setRating('up');
+                logRating({ missionId, rating: 'up' });
+              }}
+              testID="thumb-up"
+            >
+              <Text style={s.thumbIcon}>👍</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.thumbBtn, rating === 'down' && s.thumbBtnActive]}
+              onPress={() => {
+                setRating('down');
+                logRating({ missionId, rating: 'down' });
+              }}
+              testID="thumb-down"
+            >
+              <Text style={s.thumbIcon}>👎</Text>
+            </TouchableOpacity>
+          </View>
+          {rating !== null && (
+            <Text style={s.ratingConfirm}>Thank you. Your feedback helps improve Ankommen.</Text>
+          )}
         </View>
 
         {/* Practise more — picks a random sibling mission; falls back to current if only one in location */}
@@ -362,7 +368,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    height: 56,
+    paddingTop: 16,
+    paddingBottom: 12,
     gap: 8,
   },
   appBarBtn: { padding: 8, minWidth: 48, alignItems: 'center' },
@@ -415,10 +422,14 @@ const s = StyleSheet.create({
   speakerDisabled: { fontSize: 14, opacity: 0.3, paddingTop: 1 },
   feedbackWhy: { fontSize: 13, color: '#555', marginTop: 2 },
   // Rating
+  ratingSection: {
+    alignItems: 'center', paddingTop: 28, paddingBottom: 4,
+  },
+  ratingHeading: { fontSize: 15, fontWeight: '600', color: '#1a1a1a', marginBottom: 16 },
   ratingRow: {
     flexDirection: 'row', justifyContent: 'center', gap: 24,
-    paddingTop: 28, paddingBottom: 4,
   },
+  ratingConfirm: { fontSize: 13, color: '#888', marginTop: 12, textAlign: 'center', paddingHorizontal: 16 },
   thumbBtn: {
     width: 56, height: 56, borderRadius: 28,
     borderWidth: 1, borderColor: '#e0e0e0',
