@@ -14,6 +14,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const voiceName = typeof req.query.voiceName === 'string' ? req.query.voiceName : undefined;
 
+  const generationConfig: Record<string, unknown> = {
+    responseModalities: ['AUDIO'],
+    ...(voiceName && {
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+      },
+    }),
+  };
+
+  // Lock only the fields set here. Without a fieldMask Google locks the whole setup and
+  // silently drops what the client sends (systemInstruction, inputAudioTranscription).
+  const fieldMask = ['model', ...Object.keys(generationConfig).map(k => `generationConfig.${k}`)].join(',');
+
   let mintRes: Response;
   try {
     mintRes = await fetch(MINT_URL, {
@@ -26,15 +39,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         uses: 1,
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            ...(voiceName && {
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName } },
-              },
-            }),
-          },
+          generationConfig,
         },
+        fieldMask,
       }),
     });
   } catch (err) {
