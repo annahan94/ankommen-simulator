@@ -75,11 +75,13 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
 
   return (
     <>
-      {/* Dimming overlay — visual only; touches pass through so content stays interactive */}
+      {/* Dimming overlay — covers content area only; footer sits outside the parent */}
       <Animated.View
-        pointerEvents="none"
+        pointerEvents={open ? 'auto' : 'none'}
         style={[StyleSheet.absoluteFill, s.overlay, { opacity: overlayOpacity }]}
-      />
+      >
+        <TouchableOpacity style={s.overlayTouchable} onPress={() => onOpenChange(false)} />
+      </Animated.View>
 
       {/* Sheet panel */}
       <Animated.View
