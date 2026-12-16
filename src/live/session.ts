@@ -56,7 +56,7 @@ export class LiveSession {
                 voiceConfig: { prebuiltVoiceConfig: { voiceName: config.voiceName } },
               },
             },
-            inputAudioTranscription: {},
+            inputAudioTranscription: { languageCode: 'de-DE' },
             outputAudioTranscription: {},
             realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 1000 } },
           },
