@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Text } from 'tamagui';
-import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString } from '../../src/data/load';
+import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString, getPluralLookup } from '../../src/data/load';
 import { setDebriefStore } from '../../src/state/debriefData';
 import { trimSilence } from '../../src/audio/trim';
 import { createTracker } from '../../src/live/topicTracker';
@@ -202,6 +202,7 @@ export default function ConversationScreen() {
         const keyPhraseMap = getKeyPhrasesForTasks(missionId ?? '');
 
         const missionData = missions.find(m => m.id === (missionId ?? ''));
+        const pluralLookup = getPluralLookup();
         const customVocabulary = (missionData?.regionalisms ?? [])
           .map(expr =>
             expr
@@ -211,6 +212,11 @@ export default function ConversationScreen() {
               .replace(/^[^a-zA-ZäöüÄÖÜß]+/, '')
               .trim()
           )
+          // Learners often say the plural ("zwei Schrippen"): add it from the catalogue.
+          .flatMap(v => {
+            const plural = pluralLookup.get(v);
+            return plural && plural !== v ? [v, plural] : [v];
+          })
           .filter((v, i, arr) => v.length >= 3 && arr.indexOf(v) === i);
 
         session = new LiveSession(

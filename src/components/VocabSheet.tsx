@@ -31,8 +31,14 @@ export default function VocabSheet({ open, onOpenChange, vocab }: Props) {
                 style={[s.row, i < vocab.length - 1 && s.rowBorder]}
               >
                 <View style={s.wordBlock}>
-                  <Text style={s.de}>{item.de}</Text>
-                  <Text style={s.en}>{item.en}</Text>
+                  <Text style={s.de}>
+                    {item.de}
+                    {item.plural?.de ? ` / ${item.plural.de}` : ''}
+                  </Text>
+                  <Text style={s.en}>
+                    {item.en}
+                    {item.plural?.en ? ` / ${item.plural.en}` : ''}
+                  </Text>
                 </View>
                 {/* Speaker icon — disabled until tier 3 */}
                 <Text style={s.speaker}>♪</Text>

@@ -53,7 +53,8 @@ export type Task = {
   text: LocalisedText;
 };
 
-export type VocabItem = LocalisedText;
+// Nouns may carry a plural from the catalogue's Plural columns (step 4.6); never derived in code.
+export type VocabItem = LocalisedText & { plural?: LocalisedText };
 
 export type Mission = {
   id: string;

@@ -49,13 +49,44 @@ export function getVocabString(missionId: string): string {
     .join('\n');
 }
 
+// Singular -> plural in the learning language, articles stripped ("Schrippe" -> "Schrippen"),
+// from the catalogue's Plural column. Used to add plurals of regionalisms to the
+// transcription hint list.
+export function getPluralLookup(): Map<string, string> {
+  const strip = (t: string) => t.replace(/^(der|die|das)\s+/i, '').trim();
+  const lookup = new Map<string, string>();
+  for (const v of vocab as Array<{ text: { de?: string }; plural?: { de?: string } }>) {
+    if (v.text.de && v.plural?.de) lookup.set(strip(v.text.de), strip(v.plural.de));
+  }
+  return lookup;
+}
+
+// Debrief words come from Gemini, not the catalogue. A word that matches one of this
+// mission's nouns gets that noun's catalogue plural; any other word stays as it is.
+export function addVocabPlurals(
+  missionId: string,
+  words: Array<{ learning: string; translation: string }>,
+): Array<{ learning: string; translation: string }> {
+  const nouns = (vocab as Array<{ missionId: string; text: { de?: string }; plural?: { de?: string; en?: string } }>)
+    .filter(v => v.missionId === missionId && v.plural?.de);
+  return words.map(w => {
+    const match = nouns.find(v => v.text.de?.trim().toLowerCase() === w.learning.trim().toLowerCase());
+    if (!match?.plural) return w;
+    return {
+      learning: `${w.learning} / ${match.plural.de}`,
+      translation: match.plural.en ? `${w.translation} / ${match.plural.en}` : w.translation,
+    };
+  });
+}
+
 export function getMissions(): Mission[] {
   const locationMap = new Map(locations.map(l => [l.id, l]));
 
   const vocabByMission = new Map<string, VocabItem[]>();
   for (const v of vocab) {
     if (!vocabByMission.has(v.missionId)) vocabByMission.set(v.missionId, []);
-    vocabByMission.get(v.missionId)!.push(v.text as VocabItem);
+    const plural = (v as { plural?: VocabItem['plural'] }).plural;
+    vocabByMission.get(v.missionId)!.push(plural ? { ...(v.text as VocabItem), plural } : (v.text as VocabItem));
   }
 
   return missions.map(m => {

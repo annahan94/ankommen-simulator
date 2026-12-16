@@ -7,6 +7,7 @@ import type { DebriefResult, DebriefTip } from '../../src/data/types';
 import { getDebriefStore, clearDebriefStore, type DebriefStore } from '../../src/state/debriefData';
 import { APP_NAME } from '../../constants/app';
 import missionsData from '../../src/data/missions.json';
+import { addVocabPlurals } from '../../src/data/load';
 
 function pickNextMission(currentMissionId: string, locationId: string): string {
   const siblings = (missionsData as Array<{ id: string; locationId: string }>)
@@ -343,7 +344,7 @@ export default function DebriefScreen() {
         <WordsSheet
           open={wordsSheetOpen}
           onClose={() => setWordsSheetOpen(false)}
-          words={result.wordsPractised}
+          words={addVocabPlurals(missionId ?? '', result.wordsPractised)}
         />
       )}
     </View>
