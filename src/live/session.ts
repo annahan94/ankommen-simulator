@@ -5,6 +5,7 @@ export const LIVE_MODEL = 'gemini-4-live';
 export interface LiveSessionConfig {
   systemInstruction: string;
   voiceName: string;
+  customVocabulary?: string[];
 }
 
 export interface LiveSessionCallbacks {
@@ -56,7 +57,12 @@ export class LiveSession {
                 voiceConfig: { prebuiltVoiceConfig: { voiceName: config.voiceName } },
               },
             },
-            inputAudioTranscription: {},
+            inputAudioTranscription: {
+              languageCodes: ['de-DE'],
+              ...(config.customVocabulary && config.customVocabulary.length > 0
+                ? { customVocabulary: config.customVocabulary }
+                : {}),
+            },
             outputAudioTranscription: {},
             realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 1000 } },
           },

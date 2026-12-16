@@ -201,11 +201,24 @@ export default function ConversationScreen() {
 
         const keyPhraseMap = getKeyPhrasesForTasks(missionId ?? '');
 
+        const missionData = missions.find(m => m.id === (missionId ?? ''));
+        const customVocabulary = (missionData?.regionalisms ?? [])
+          .map(expr =>
+            expr
+              .replace(/^(der|die|das|ein|eine)\s+/i, '')
+              .replace(/\s*\([^)]*\)/g, '')
+              .replace(/[!?.,;:]+$/, '')
+              .replace(/^[^a-zA-ZäöüÄÖÜß]+/, '')
+              .trim()
+          )
+          .filter((v, i, arr) => v.length >= 3 && arr.indexOf(v) === i);
+
         session = new LiveSession(
           tokenData.name,
           {
             systemInstruction: promptData.systemInstruction,
             voiceName: promptData.voiceName ?? 'Puck',
+            customVocabulary,
           },
           {
             onSetupComplete() {
@@ -833,7 +846,7 @@ const s = StyleSheet.create({
   npcRoleEn: { fontSize: 12, color: '#666' },
   bubbleList: { padding: 16, gap: 12 },
   npcBubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '85%' },
-  npcBubbleWrap: { maxWidth: '85%' },
+  npcBubbleWrap: { maxWidth: '85%', alignSelf: 'flex-start' },
   npcBubble: {
     backgroundColor: '#F0F0F0', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10,
@@ -849,7 +862,7 @@ const s = StyleSheet.create({
     borderWidth: 1.5, borderColor: '#ccc', borderStyle: 'dashed', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fafafa',
   },
-  hintBubbleText: { fontSize: 15, lineHeight: 22, color: '#555' },
+  hintBubbleText: { fontSize: 15, color: '#555' },
   hintBtn: { alignItems: 'center', width: 56 },
   hintBadge: {
     width: 32, height: 32, borderRadius: 16,
@@ -864,7 +877,7 @@ const s = StyleSheet.create({
     backgroundColor: '#1A1A1A', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10,
   },
-  bubbleText: { fontSize: 15, lineHeight: 22 },
+  bubbleText: { fontSize: 15 },
   learnerBubbleText: { color: '#fff' },
   speakerBtn: { paddingBottom: 2 },
   speakerIcon: { fontSize: 16, color: '#555' },
