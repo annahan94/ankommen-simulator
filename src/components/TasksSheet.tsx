@@ -3,6 +3,7 @@ import { Check } from 'lucide-react-native';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Task, VocabItem } from '../data/types';
 import BottomDrawer from './BottomDrawer';
+import VocabList from './VocabList';
 
 type Props = {
   open: boolean;
@@ -12,14 +13,15 @@ type Props = {
   vocab?: VocabItem[];
 };
 
-const SHEET_HEIGHT = 320;
+const SHEET_HEIGHT = 360;
 
 export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds, vocab }: Props) {
   const [activeTab, setActiveTab] = React.useState<'tasks' | 'vocab'>('tasks');
+  const hasVocab = vocab && vocab.length > 0;
 
   return (
     <BottomDrawer open={open} onOpenChange={onOpenChange} height={SHEET_HEIGHT}>
-      {vocab && vocab.length > 0 && (
+      {hasVocab && (
         <View style={s.segmented}>
           <TouchableOpacity
             style={[s.segBtn, activeTab === 'tasks' && s.segBtnActive]}
@@ -35,9 +37,9 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
           </TouchableOpacity>
         </View>
       )}
-      <ScrollView contentContainerStyle={s.list}>
-        {activeTab === 'tasks' ? (
-          tasks.map((task, i) => {
+      {activeTab === 'tasks' ? (
+        <ScrollView contentContainerStyle={s.list}>
+          {tasks.map((task, i) => {
             const done = completedTaskIds.has(task.id);
             return (
               <View key={task.id} style={[s.row, i < tasks.length - 1 && s.rowBorder]}>
@@ -50,18 +52,11 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
                 </View>
               </View>
             );
-          })
-        ) : (
-          (vocab ?? []).map((item, i) => (
-            <View key={i} style={[s.row, i < (vocab ?? []).length - 1 && s.rowBorder]}>
-              <View style={s.textBlock}>
-                <Text style={s.vocabDe}>{item.de ?? ''}</Text>
-                <Text style={s.vocabEn}>{item.en ?? ''}</Text>
-              </View>
-            </View>
-          ))
-        )}
-      </ScrollView>
+          })}
+        </ScrollView>
+      ) : (
+        <VocabList vocab={vocab ?? []} />
+      )}
     </BottomDrawer>
   );
 }
@@ -72,8 +67,6 @@ const s = StyleSheet.create({
   segBtnActive: { backgroundColor: '#fff' },
   segBtnText: { fontSize: 13, color: '#888' },
   segBtnTextActive: { color: '#1a1a1a', fontWeight: '600' },
-  vocabDe: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
-  vocabEn: { fontSize: 12, color: '#888', marginTop: 2 },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   row: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12, gap: 12 },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#ccc' },
