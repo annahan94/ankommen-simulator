@@ -34,7 +34,7 @@ export default function LockedScreen() {
         }
         <Text style={s.heading}>Under construction</Text>
         <Text style={s.subtext}>
-          Complete more missions at the Café to unlock this location.
+          Complete more missions to unlock this location.
         </Text>
         {features.remindMe && (
           <TouchableOpacity style={s.remindBtn}>
