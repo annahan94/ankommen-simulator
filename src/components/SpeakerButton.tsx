@@ -50,7 +50,7 @@ export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE }: Props
 
   return (
     <TouchableOpacity onPress={handlePress} style={s.btn} accessibilityLabel="Play pronunciation">
-      <Text style={s.icon}>{state === 'playing' ? '⏸' : '♪'}</Text>
+      <Text style={s.icon}>{state === 'playing' ? '⏸' : '▶'}</Text>
     </TouchableOpacity>
   );
 }

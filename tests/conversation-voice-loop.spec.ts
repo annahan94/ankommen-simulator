@@ -158,7 +158,7 @@ test('speaking during a replay does not block the conversation', async ({ page }
   await start(page);
   await set(page, { pieceSeconds: 4 });
   await exchange(page);
-  await page.getByText('▶').last().click();
+  await page.getByTestId(/^npc-replay-/).last().click();
   await expect(page.getByText('⏸')).toBeVisible();
   await exchange(page);
   await exchange(page);
@@ -187,7 +187,7 @@ test('a live reply is interrupted even when a replay overlaps it', async ({ page
   const played = await start(page);
   await set(page, { pieces: 12, replyDelay: 900 });
   await record(page);
-  await page.getByText('▶').first().click();
+  await page.getByTestId(/^npc-replay-/).first().click();
   await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
   await page.waitForTimeout(300);
   await speakBtn(page).click();
@@ -205,7 +205,7 @@ test('pausing a live reply holds, and the whole line can be replayed', async ({ 
   await expect.poll(() => count(page, 'turnComplete')).toBe(2);
   expect(played.filter(t => t > paused + 200)).toHaveLength(0);
   const before = played.length;
-  await page.getByText('▶').last().click();
+  await page.getByTestId(/^npc-replay-/).last().click();
   await expect.poll(() => played.length - before).toBe(5);
 });
 

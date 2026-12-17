@@ -18,7 +18,6 @@ import { LiveSession } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
-import SpeakerButton, { DEFAULT_TTS_VOICE } from '../../src/components/SpeakerButton';
 import { defaultSettings, languageName, speechLanguageCode, cityName } from '../../src/state/settings';
 import { uiText } from '../../src/state/uiText';
 
@@ -819,6 +818,7 @@ export default function ConversationScreen() {
                       }
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       style={s.speakerBtn}
+                      testID={`npc-replay-${b.id}`}
                     >
                       <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
                     </TouchableOpacity>
@@ -859,9 +859,6 @@ export default function ConversationScreen() {
               <Text style={s.hintSuggestionLabel}>💡 {uiText('hintLabel', settings)}</Text>
               <View style={s.hintBubble}>
                 <Text style={s.hintBubbleText}>{hintText}</Text>
-                {hintText !== null && (
-                  <SpeakerButton text={hintText} voice={DEFAULT_TTS_VOICE} />
-                )}
               </View>
             </View>
           )}
