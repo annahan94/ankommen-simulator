@@ -1,11 +1,68 @@
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { LayoutChangeEvent, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from 'tamagui';
 import { getLocations } from '@/src/data/load';
+import SvgPath from '@/src/components/SvgPath';
 
 const mapLocations = getLocations().filter(l => l.onMap);
 
+type ItemFrame = { x: number; y: number; width: number; height: number };
+
 export default function MapScreen() {
+  const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
+  const itemLayouts = useRef<Record<string, ItemFrame>>({});
+  const [layoutVersion, setLayoutVersion] = useState(0);
+
+  const onItemLayout = useCallback((id: string) => (e: LayoutChangeEvent) => {
+    const { x, y, width, height } = e.nativeEvent.layout;
+    itemLayouts.current[id] = { x, y, width, height };
+    setLayoutVersion(v => v + 1);
+  }, []);
+
+  const snakePath = useMemo(() => {
+    const { width, height } = contentSize;
+    if (width === 0 || height === 0) return null;
+    if (mapLocations.some(l => !itemLayouts.current[l.id])) return null;
+
+    const iconHalf = 24; // icon is 48px square, half = 24px
+    const r = 14;       // corner radius for the single bend
+
+    const points = mapLocations.map((loc, i) => {
+      const f = itemLayouts.current[loc.id]!;
+      const cx = f.x + f.width / 2;
+      return {
+        x: cx,
+        topY: f.y,          // top edge of icon box
+        centerY: f.y + 24,  // vertical centre of icon
+        exitX: i % 2 === 0 ? cx + iconHalf : cx - iconHalf,
+        isLeft: i % 2 === 0,
+      };
+    });
+
+    // Start from the side of the first icon (at centre height)
+    let d = `M ${points[0].exitX} ${points[0].centerY}`;
+
+    for (let i = 0; i < points.length - 1; i++) {
+      const curr = points[i];
+      const next = points[i + 1];
+
+      // ONE bend: go horizontal to next icon's x, curve 90°, drop vertically to its top
+      const bendX = curr.isLeft ? next.x - r : next.x + r;
+      d += ` L ${bendX} ${curr.centerY}`;
+      d += ` Q ${next.x} ${curr.centerY} ${next.x} ${curr.centerY + r}`;
+      d += ` L ${next.x} ${next.topY}`;
+
+      // For non-last icons: drop to centre, exit from the other side
+      if (i < points.length - 2) {
+        d += ` L ${next.x} ${next.centerY}`;
+        d += ` L ${next.exitX} ${next.centerY}`;
+      }
+    }
+
+    return { d, width, height };
+  }, [contentSize, layoutVersion]);
+
   return (
     <View style={s.flex}>
       <View style={s.appBar}>
@@ -17,9 +74,11 @@ export default function MapScreen() {
       <ScrollView
         style={s.flex}
         contentContainerStyle={s.track}
+        onContentSizeChange={(w, h) => setContentSize({ width: w, height: h })}
       >
-        {/* Centre dashed line — spans full scroll-content height */}
-        <View style={s.centerLine} />
+        {snakePath && (
+          <SvgPath d={snakePath.d} width={snakePath.width} height={snakePath.height} />
+        )}
 
         {mapLocations.map((loc, i) => {
           const isLeft = i % 2 === 0;
@@ -34,6 +93,7 @@ export default function MapScreen() {
               accessibilityLabel={`${loc.name.de ?? loc.id}${loc.locked ? ', locked' : ''}`}
               style={[s.locItem, isLeft ? s.left : s.right]}
               onPress={onPress}
+              onLayout={onItemLayout(loc.id)}
             >
               <View style={[s.iconWrap, loc.locked && s.iconWrapLocked]} accessibilityLabel={undefined}>
                 <Text style={s.iconEmoji}>
@@ -46,17 +106,6 @@ export default function MapScreen() {
             </TouchableOpacity>
           );
         })}
-
-        {/* Terminal ??? — not tappable */}
-        <View style={[s.locItem, (mapLocations.length % 2 === 0) ? s.left : s.right]}>
-          <View style={s.iconWrap}>
-            <Text style={[s.iconEmoji, s.dimmed]}>???</Text>
-          </View>
-          <Text style={[s.locLabel, s.dimmed]}>???</Text>
-          <Text style={s.terminalMsg}>
-            Complete train missions to unlock travel mode
-          </Text>
-        </View>
       </ScrollView>
     </View>
   );
@@ -76,16 +125,6 @@ const s = StyleSheet.create({
     paddingVertical: 24,
     paddingBottom: 48,
   },
-  centerLine: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: '50%' as unknown as number,
-    width: 0,
-    borderLeftWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#bbb',
-  },
   locItem: { marginVertical: 10, alignItems: 'center' },
   left: { alignSelf: 'flex-start', marginLeft: 24 },
   right: { alignSelf: 'flex-end', marginRight: 24 },
@@ -98,9 +137,4 @@ const s = StyleSheet.create({
   iconWrapLocked: { borderColor: '#ccc' },
   iconEmoji: { fontSize: 22 },
   locLabel: { fontSize: 12, fontWeight: '500', marginTop: 4, textAlign: 'center' },
-  dimmed: { opacity: 0.4 },
-  terminalMsg: {
-    fontSize: 10, color: '#999', textAlign: 'center',
-    maxWidth: 100, marginTop: 4,
-  },
 });

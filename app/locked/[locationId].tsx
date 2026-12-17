@@ -58,7 +58,7 @@ const s = StyleSheet.create({
   },
   emoji: { fontSize: 48 },
   heading: { fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  subtext: { fontSize: 15, color: '#666', textAlign: 'center', lineHeight: 22 },
+  subtext: { fontSize: 15, color: '#666', textAlign: 'center' },
   remindBtn: {
     marginTop: 8, paddingVertical: 12, paddingHorizontal: 24,
     borderWidth: 1, borderColor: '#ccc', borderRadius: 8,
