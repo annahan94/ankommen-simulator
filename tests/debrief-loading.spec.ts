@@ -72,13 +72,15 @@ test.describe('debrief screen — loading and errors', () => {
     const { page, context } = await setupPage(browser);
     await injectStore(page, makeStore());
 
-    await page.route('**/api/gemini**', route =>
-      route.fulfill({
+    // Short delay so the loading state is on screen long enough to check (an instant reply raced it).
+    await page.route('**/api/gemini**', async route => {
+      await new Promise(r => setTimeout(r, 300));
+      await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ status: 'ok', result: makeResult(TWO_TIPS) }),
-      }),
-    );
+      });
+    });
 
     await page.goto('/debrief/cafe-order-coffee');
     await expect(page.getByText('Leaving the Café…')).toBeVisible({ timeout: 5000 });

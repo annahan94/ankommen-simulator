@@ -52,7 +52,7 @@ export default function WelcomeScreen() {
       <View style={s.footer}>
         <Button backgroundColor="#1A1A1A" color="#fff" onPress={() => {
           welcomeDraft.settings = { ...welcomeDraft.settings, learningLanguage: learningLanguage as 'de', cityId: city as CityId };
-          router.push('/welcome/name');
+          router.push('/welcome/profile');
         }}>
           Continue
         </Button>

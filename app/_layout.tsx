@@ -73,7 +73,7 @@ function RootLayoutNav() {
               <Stack.Screen name="locked/[locationId]" options={{ headerShown: false }} />
               <Stack.Screen name="location/[locationId]" options={{ headerShown: false }} />
               <Stack.Screen name="welcome/index" options={{ headerShown: false }} />
-              <Stack.Screen name="welcome/name" options={{ headerShown: false }} />
+              <Stack.Screen name="welcome/profile" options={{ headerShown: false }} />
               <Stack.Screen name="welcome/mic" options={{ headerShown: false }} />
             </Stack>
           </View>

@@ -28,7 +28,7 @@ test.describe('welcome flow', () => {
   });
 
   test('welcome-02: shows translation dropdown and name field', async ({ page }) => {
-    await page.goto('/welcome/name');
+    await page.goto('/welcome/profile');
     await page.waitForSelector('text=Ankommen Simulator', { timeout: 15000 });
 
     await expect(page.getByText('Ankommen Simulator')).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('welcome flow', () => {
   });
 
   test("welcome-02: Let's go navigates to welcome-03", async ({ page }) => {
-    await page.goto('/welcome/name');
+    await page.goto('/welcome/profile');
     await page.waitForSelector("text=Let's go", { timeout: 15000 });
 
     await page.getByText("Let's go").click();
