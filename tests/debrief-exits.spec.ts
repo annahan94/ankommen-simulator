@@ -112,8 +112,12 @@ test.describe('debrief words sheet', () => {
     const { page, context } = await loadDebrief(browser, RESULT_WITH_WORDS);
     await page.getByTestId('debrief-words-cell').click();
     await expect(page.getByText('Words and phrases practised')).toBeVisible({ timeout: 3000 });
-    // Tap overlay to close — overlay testID only exists when open=true, so its detachment = sheet closed
-    await page.getByTestId('words-sheet-overlay').click();
+    // Click in the overlay above the sheet (the sheet covers ~half the screen from the bottom,
+    // so y=150 relative to the overlay's top-left is reliably in the unblocked area).
+    // force:true is needed because Playwright's actionability check uses the element centre which
+    // the sheet panel covers. The overlay testID only exists while open=true, so its disappearance
+    // means the sheet closed.
+    await page.getByTestId('words-sheet-overlay').click({ position: { x: 215, y: 150 }, force: true });
     await expect(page.getByTestId('words-sheet-overlay')).not.toBeAttached({ timeout: 2000 });
     await context.close();
   });

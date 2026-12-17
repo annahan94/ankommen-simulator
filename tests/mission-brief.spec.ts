@@ -21,4 +21,23 @@ test.describe('mission brief — cafe-order-coffee', () => {
     await page.getByRole('button', { name: 'Vocabulary' }).click();
     await expect(page.getByText('der Cappuccino')).toBeVisible({ timeout: 5000 });
   });
+
+  test('footer button stays visible and tappable while vocab sheet is open', async ({ page }) => {
+    await page.getByRole('button', { name: 'Vocabulary' }).click();
+    await expect(page.getByText('der Cappuccino')).toBeVisible({ timeout: 5000 });
+    // The footer is outside the VocabSheet's container — it must not be obscured by the overlay
+    const startBtn = page.getByText('Start conversation');
+    await expect(startBtn).toBeVisible();
+    await expect(startBtn).toBeEnabled();
+  });
+
+  test('tapping the dimmed area above the vocab sheet closes it', async ({ page }) => {
+    await page.getByRole('button', { name: 'Vocabulary' }).click();
+    await expect(page.getByText('der Cappuccino')).toBeVisible({ timeout: 5000 });
+    // The overlay's centre is blocked by the sheet panel, so use force:true + a y position
+    // that is clearly above the sheet (y=150 relative to the overlay top-left).
+    // overlayTestId disappears when open becomes false, confirming the sheet closed.
+    await page.getByTestId('vocab-sheet-overlay').click({ position: { x: 215, y: 150 }, force: true });
+    await expect(page.getByTestId('vocab-sheet-overlay')).not.toBeAttached({ timeout: 2000 });
+  });
 });

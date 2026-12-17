@@ -40,18 +40,27 @@ export default function MissionBriefScreen() {
 
       <View style={s.divider} />
 
-      <ScrollView style={s.flex} contentContainerStyle={s.body}>
-        <Text style={s.sectionLabel}>Your mission tasks</Text>
+      {/* Content area — VocabSheet overlay is contained here and cannot cover the footer */}
+      <View style={s.contentArea}>
+        <ScrollView style={s.flex} contentContainerStyle={s.body}>
+          <Text style={s.sectionLabel}>Your mission tasks</Text>
 
-        {mission.tasks.map((task) => (
-          <View key={task.id} style={s.task}>
-            <Text style={s.taskEn}>{task.text.en}</Text>
-            <Text style={s.taskDe}>{task.text.de}</Text>
-          </View>
-        ))}
-      </ScrollView>
+          {mission.tasks.map((task) => (
+            <View key={task.id} style={s.task}>
+              <Text style={s.taskEn}>{task.text.en}</Text>
+              <Text style={s.taskDe}>{task.text.de}</Text>
+            </View>
+          ))}
+        </ScrollView>
 
-      {/* Footer */}
+        <VocabSheet
+          open={vocabOpen}
+          onOpenChange={setVocabOpen}
+          vocab={mission.vocab}
+        />
+      </View>
+
+      {/* Footer — outside contentArea so the drawer overlay cannot block it */}
       <View style={s.footer}>
         <View style={s.buttonRow}>
           <Button
@@ -73,18 +82,13 @@ export default function MissionBriefScreen() {
           </Button>
         </View>
       </View>
-
-      <VocabSheet
-        open={vocabOpen}
-        onOpenChange={setVocabOpen}
-        vocab={mission.vocab}
-      />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   flex: { flex: 1, backgroundColor: '#fff' },
+  contentArea: { flex: 1, position: 'relative' },
   center: { alignItems: 'center', justifyContent: 'center' },
   appBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 64, gap: 12, backgroundColor: '#fff', zIndex: 1 },
   backArrow: { fontSize: 22 },

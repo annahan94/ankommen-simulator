@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text } from 'tamagui';
 import { fetchDebrief, logRating } from '../../src/gemini/client';
@@ -11,6 +11,7 @@ import { addVocabPlurals, getLocations } from '../../src/data/load';
 import { defaultSettings, getText } from '../../src/state/settings';
 import SpeakerButton, { DEFAULT_TTS_VOICE } from '../../src/components/SpeakerButton';
 import SpeechNotice from '../../src/components/SpeechNotice';
+import BottomDrawer from '../../src/components/BottomDrawer';
 
 function pickNextMission(currentMissionId: string, locationId: string): string {
   const siblings = (missionsData as Array<{ id: string; locationId: string }>)
@@ -65,9 +66,6 @@ function WordsSheet({
   onClose: () => void;
   words: Array<{ learning: string; translation: string }>;
 }) {
-  const translateY = useRef(new Animated.Value(WORDS_SHEET_HEIGHT)).current;
-  const overlayOpacity = useRef(new Animated.Value(0)).current;
-  const sheetOpacity = useRef(new Animated.Value(0)).current;
   const [ttsError, setTtsError] = useState<string | null>(null);
   const ttsErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function handleTtsError(msg: string) {
@@ -76,44 +74,22 @@ function WordsSheet({
     ttsErrorTimer.current = setTimeout(() => setTtsError(null), 3000);
   }
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateY, { toValue: open ? 0 : WORDS_SHEET_HEIGHT, duration: 280, useNativeDriver: true }),
-      Animated.timing(overlayOpacity, { toValue: open ? 0.5 : 0, duration: 280, useNativeDriver: true }),
-      Animated.timing(sheetOpacity, { toValue: open ? 1 : 0, duration: 280, useNativeDriver: true }),
-    ]).start();
-  }, [open]);
-
   return (
-    <>
-      <Animated.View
-        pointerEvents={open ? 'auto' : 'none'}
-        style={[StyleSheet.absoluteFill, ws.overlay, { opacity: overlayOpacity }]}
-        testID={open ? 'words-sheet-overlay' : undefined}
-      >
-        <TouchableOpacity style={ws.overlayTouch} onPress={onClose} />
-      </Animated.View>
-      <Animated.View
-        pointerEvents={open ? 'auto' : 'none'}
-        style={[ws.sheet, { transform: [{ translateY }], opacity: sheetOpacity }]}
-        testID="words-sheet"
-      >
-        <View style={ws.handleBar}><View style={ws.handle} /></View>
-        <Text style={ws.sheetTitle}>Words and phrases practised</Text>
-        <ScrollView contentContainerStyle={ws.list}>
-          {words.map((w, i) => (
-            <View key={i} style={[ws.row, i < words.length - 1 && ws.rowBorder]}>
-              <View style={ws.textBlock}>
-                <Text style={ws.de}>{w.learning}</Text>
-                <Text style={ws.en}>{w.translation}</Text>
-              </View>
-              <SpeakerButton text={w.learning} voice={DEFAULT_TTS_VOICE} onError={handleTtsError} />
+    <BottomDrawer open={open} onOpenChange={onClose} height={WORDS_SHEET_HEIGHT} overlayTestId="words-sheet-overlay">
+      <Text style={ws.sheetTitle} testID="words-sheet">Words and phrases practised</Text>
+      <ScrollView contentContainerStyle={ws.list}>
+        {words.map((w, i) => (
+          <View key={i} style={[ws.row, i < words.length - 1 && ws.rowBorder]}>
+            <View style={ws.textBlock}>
+              <Text style={ws.de}>{w.learning}</Text>
+              <Text style={ws.en}>{w.translation}</Text>
             </View>
-          ))}
-        </ScrollView>
-        {ttsError && <SpeechNotice message={ttsError} />}
-      </Animated.View>
-    </>
+            <SpeakerButton text={w.learning} voice={DEFAULT_TTS_VOICE} onError={handleTtsError} />
+          </View>
+        ))}
+      </ScrollView>
+      {ttsError && <SpeechNotice message={ttsError} />}
+    </BottomDrawer>
   );
 }
 
@@ -475,21 +451,6 @@ const s = StyleSheet.create({
 });
 
 const ws = StyleSheet.create({
-  overlay: { backgroundColor: '#000' },
-  overlayTouch: { flex: 1 },
-  sheet: {
-    position: 'absolute',
-    left: 0, right: 0, bottom: 0,
-    height: WORDS_SHEET_HEIGHT,
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 16, borderTopRightRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.12, shadowRadius: 8,
-    elevation: 8,
-  },
-  handleBar: { alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#ccc' },
   sheetTitle: { fontSize: 15, fontWeight: '600', color: '#1a1a1a', paddingHorizontal: 16, paddingBottom: 12 },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
@@ -497,5 +458,4 @@ const ws = StyleSheet.create({
   textBlock: { flex: 1, gap: 2 },
   de: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
   en: { fontSize: 13, color: '#666' },
-  speaker: { fontSize: 18, opacity: 0.3, marginLeft: 8 },
 });
