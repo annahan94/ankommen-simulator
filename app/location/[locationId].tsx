@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { getLocations, getMissions } from '@/src/data/load';
 import { defaultSettings, getText } from '@/src/state/settings';
@@ -32,7 +33,7 @@ export default function LocationScreen() {
           accessibilityLabel="Back"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={s.backArrow}>←</Text>
+          <ArrowLeft size={22} color="#1A1A1A" />
         </TouchableOpacity>
         <View style={s.appBarTitles}>
           <Text style={s.appBarTitle} numberOfLines={1}>{titleDe}</Text>
@@ -77,7 +78,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, height: 64,
     backgroundColor: '#fff', zIndex: 1,
   },
-  backArrow: { fontSize: 22, width: 28 },
   appBarTitles: { flex: 1, alignItems: 'center' },
   appBarTitle: { fontSize: 18, fontWeight: '600' },
   appBarSubtitle: { fontSize: 11, color: '#888', marginTop: 2 },

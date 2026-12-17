@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
+import { Lock } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { getLocations } from '@/src/data/load';
 import SvgPath from '@/src/components/SvgPath';
@@ -96,9 +97,10 @@ export default function MapScreen() {
               onLayout={onItemLayout(loc.id)}
             >
               <View style={[s.iconWrap, loc.locked && s.iconWrapLocked]} accessibilityLabel={undefined}>
-                <Text style={s.iconEmoji}>
-                  {loc.locked ? '🔒' : (loc.emoji ?? '?')}
-                </Text>
+                {loc.locked
+                  ? <Lock size={22} color="#999" />
+                  : <Text style={s.iconEmoji}>{loc.emoji ?? '?'}</Text>
+                }
               </View>
               <Text style={s.locLabel}>
                 {loc.name.de ?? loc.id}

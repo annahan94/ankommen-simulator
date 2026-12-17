@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { ChevronDown } from 'lucide-react-native';
 import { Adapt, Select, Sheet } from 'tamagui';
 
 type Option = { value: string; label: string; disabled?: boolean };
@@ -18,6 +19,9 @@ export default function SelectPicker({ value, onChange, options, testID }: Props
           style={{ borderColor: '#eee', borderRadius: 12, paddingHorizontal: 16, height: 52, backgroundColor: 'white' }}
         >
           <Select.Value />
+          <Select.Icon>
+            <ChevronDown size={16} color="#999" />
+          </Select.Icon>
         </Select.Trigger>
 
         <Adapt when="sm" platform="touch">

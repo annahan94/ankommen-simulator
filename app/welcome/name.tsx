@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { Button } from 'tamagui';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ export default function ProfileScreen() {
     <View style={s.container}>
       <View style={s.appBar}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Text style={s.backArrow}>←</Text>
+          <ArrowLeft size={22} color="#1A1A1A" />
         </TouchableOpacity>
       </View>
 
@@ -64,7 +65,6 @@ export default function ProfileScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   appBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 64, backgroundColor: '#fff', zIndex: 1 },
-  backArrow: { fontSize: 22, color: '#1A1A1A' },
   scroll: { flex: 1 },
   body: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16 },
   appName: { fontSize: 26, fontWeight: '700', marginBottom: 8 },

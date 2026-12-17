@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check } from 'lucide-react-native';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { Task, VocabItem } from '../data/types';
 import BottomDrawer from './BottomDrawer';
@@ -41,7 +42,7 @@ export default function TasksSheet({ open, onOpenChange, tasks, completedTaskIds
             return (
               <View key={task.id} style={[s.row, i < tasks.length - 1 && s.rowBorder]}>
                 <View style={[s.circle, done && s.circleDone]}>
-                  {done && <Text style={s.tick}>✓</Text>}
+                  {done && <Check size={13} color="#fff" strokeWidth={3} />}
                 </View>
                 <View style={s.textBlock}>
                   <Text style={[s.taskEn, done && s.taskDone]}>{task.text.en ?? ''}</Text>
@@ -83,7 +84,6 @@ const s = StyleSheet.create({
     flexShrink: 0, marginTop: 2,
   },
   circleDone: { backgroundColor: '#2e7d32', borderColor: '#2e7d32' },
-  tick: { color: '#fff', fontSize: 13, fontWeight: '700', lineHeight: 16 },
   textBlock: { flex: 1, gap: 2 },
   taskEn: { fontSize: 15, fontWeight: '600' },
   taskDe: { fontSize: 13, color: '#666' },

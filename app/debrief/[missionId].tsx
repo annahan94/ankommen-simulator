@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { X } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { fetchDebrief, logRating } from '../../src/gemini/client';
 import type { DebriefResult, DebriefTip } from '../../src/data/types';
@@ -201,7 +202,7 @@ export default function DebriefScreen() {
           style={s.appBarBtn}
           testID="debrief-close"
         >
-          <Text style={s.appBarBtnText}>✕</Text>
+          <X size={18} color="#1a1a1a" />
         </TouchableOpacity>
         <View style={s.appBarTitles}>
           <Text style={s.appBarTitleDe} numberOfLines={1}>

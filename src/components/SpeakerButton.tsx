@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text } from 'tamagui';
+import { Pause, Volume2, VolumeX } from 'lucide-react-native';
 import { fetchTts } from '../gemini/client';
 import { playPcmClip } from '../audio/player.web';
 
@@ -51,7 +51,7 @@ export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE, onError
   if (state === 'failed') {
     return (
       <TouchableOpacity onPress={handlePress} style={s.btn} accessibilityLabel="Retry pronunciation">
-        <Text style={s.disabled}>🔇</Text>
+        <VolumeX size={18} color="#ccc" />
       </TouchableOpacity>
     );
   }
@@ -62,14 +62,15 @@ export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE, onError
 
   return (
     <TouchableOpacity onPress={handlePress} style={s.btn} accessibilityLabel="Play pronunciation">
-      <Text style={s.icon}>{state === 'playing' ? '⏸' : '▶'}</Text>
+      {state === 'playing'
+        ? <Pause size={18} color="#555" />
+        : <Volume2 size={18} color="#555" />
+      }
     </TouchableOpacity>
   );
 }
 
 const s = StyleSheet.create({
   btn: { padding: 4 },
-  icon: { fontSize: 18, color: '#555' },
-  disabled: { fontSize: 18, color: '#ccc' },
   spinner: { width: 26, height: 26 },
 });

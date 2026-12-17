@@ -1,5 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, Lock } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { getLocations } from '@/src/data/load';
 import { features } from '@/features';
@@ -18,7 +19,7 @@ export default function LockedScreen() {
           accessibilityLabel="Back"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={s.backArrow}>←</Text>
+          <ArrowLeft size={22} color="#1A1A1A" />
         </TouchableOpacity>
         <Text style={s.appBarTitle} numberOfLines={1}>
           {loc?.name.de ?? ''}
@@ -27,7 +28,10 @@ export default function LockedScreen() {
       <View style={s.divider} />
 
       <View style={s.body}>
-        <Text style={s.emoji}>{loc?.emoji ?? '🔒'}</Text>
+        {loc?.emoji
+          ? <Text style={s.emoji}>{loc.emoji}</Text>
+          : <Lock size={48} color="#999" />
+        }
         <Text style={s.heading}>Under construction</Text>
         <Text style={s.subtext}>
           Complete more missions at the Café to unlock this location.
@@ -49,7 +53,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, height: 64, gap: 12,
     backgroundColor: '#fff', zIndex: 1,
   },
-  backArrow: { fontSize: 22 },
   appBarTitle: { flex: 1, fontSize: 18, fontWeight: '600' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#ccc' },
   body: {

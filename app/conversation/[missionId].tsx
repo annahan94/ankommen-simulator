@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { AlertTriangle, Check, Languages, Lightbulb, Mic, Pencil, RotateCcw, Square, X } from 'lucide-react-native';
 import { Button, Text } from 'tamagui';
 import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString, getPluralLookup } from '../../src/data/load';
 import { setDebriefStore } from '../../src/state/debriefData';
@@ -54,7 +55,7 @@ function AppBar({
   return (
     <View style={s.appBar}>
       <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-        <Text style={s.close}>✕</Text>
+        <X size={18} color="#1A1A1A" />
       </TouchableOpacity>
       <View style={s.appBarTitles}>
         <Text style={s.appBarDe}>{titleDe}</Text>
@@ -717,7 +718,7 @@ export default function ConversationScreen() {
         <AppBar titleDe={location.name.de ?? ''} titleEn={location.name.en ?? ''} onClose={handleClose} />
         <View style={s.divider} />
         <View style={[s.flex, s.center]}>
-          <Text style={s.warningIcon}>⚠</Text>
+          <AlertTriangle size={40} color="#1A1A1A" style={s.warningIcon} />
           <Text style={s.failedLabel}>Connection failed</Text>
           <View style={s.ctaRow}>
             <Button
@@ -912,14 +913,14 @@ export default function ConversationScreen() {
                             testID={`retry-btn-${b.id}`}
                             accessibilityLabel={uiText('translationRetry', settings)}
                           >
-                            <Text style={s.retryIcon}>↻</Text>
+                            <RotateCcw size={16} color="#555" />
                           </TouchableOpacity>
                         : <TouchableOpacity
                             onPress={() => void handleTranslationToggle(b.id, b.text)}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             testID={`globe-btn-${b.id}`}
                           >
-                            <Text style={[s.globeIcon, translationShown && s.globeIconActive]}>🌐</Text>
+                            <Languages size={14} color={translationShown ? '#1A1A1A' : '#bbb'} />
                           </TouchableOpacity>
                     )}
                   </View>
@@ -970,10 +971,10 @@ export default function ConversationScreen() {
                     />
                     <View style={s.editActions}>
                       <TouchableOpacity onPress={saveEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                        <Text style={s.editSave}>✓</Text>
+                        <Check size={18} color="#fff" strokeWidth={3} />
                       </TouchableOpacity>
                       <TouchableOpacity onPress={() => setEditingBubbleId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                        <Text style={s.editCancel}>✕</Text>
+                        <X size={16} color="#aaa" />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -988,7 +989,7 @@ export default function ConversationScreen() {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={s.editPencil}
                   >
-                    <Text style={s.editPencilIcon}>✏</Text>
+                    <Pencil size={13} color="#bbb" />
                   </TouchableOpacity>
                 )}
               </View>
@@ -996,7 +997,10 @@ export default function ConversationScreen() {
           })}
           {hintText !== null && (
             <View style={s.hintBubbleWrap} testID="hint-bubble">
-              <Text style={s.hintSuggestionLabel}>💡 {uiText('hintLabel', settings)}</Text>
+              <View style={s.hintSuggestionLabelRow}>
+                <Lightbulb size={11} color="#888" />
+                <Text style={s.hintSuggestionLabel}>{uiText('hintLabel', settings)}</Text>
+              </View>
               <View style={s.hintBubble}>
                 <Text style={s.hintBubbleText}>{hintText}</Text>
               </View>
@@ -1026,9 +1030,12 @@ export default function ConversationScreen() {
               const filled = taskSheetOpen || green;
               return (
                 <View style={[s.missionBadge, taskSheetOpen && !green && s.missionBadgeActive, green && s.missionBadgeTick]}>
-                  <Text style={[s.missionBadgeSymbol, filled && s.missionBadgeSymbolFilled]}>
-                    {green ? '✓' : String(mission.tasks.length - completedTaskIds.size)}
-                  </Text>
+                  {green
+                    ? <Check size={14} color={filled ? '#fff' : '#1A1A1A'} strokeWidth={3} />
+                    : <Text style={[s.missionBadgeSymbol, filled && s.missionBadgeSymbolFilled]}>
+                        {String(mission.tasks.length - completedTaskIds.size)}
+                      </Text>
+                  }
                 </View>
               );
             })()}
@@ -1043,7 +1050,7 @@ export default function ConversationScreen() {
             <View style={s.hintBadge}>
               {hintLoading
                 ? <ActivityIndicator size="small" color="#555" />
-                : <Text style={s.hintBadgeIcon}>💡</Text>
+                : <Lightbulb size={16} color="#555" />
               }
             </View>
             <Text style={s.hintLabel}>Hint</Text>
@@ -1055,7 +1062,13 @@ export default function ConversationScreen() {
           >
             {speakPhase === 'transcribing'
               ? <ActivityIndicator size="small" color="#fff" />
-              : <Text style={s.speakBtnText}>{speakPhase === 'recording' ? '■ Stop' : '🎙  Speak'}</Text>
+              : <View style={s.speakBtnInner}>
+                  {speakPhase === 'recording'
+                    ? <Square size={14} color="#fff" fill="#fff" />
+                    : <Mic size={14} color="#fff" />
+                  }
+                  <Text style={s.speakBtnText}>{speakPhase === 'recording' ? 'Stop' : 'Speak'}</Text>
+                </View>
             }
           </TouchableOpacity>
         </View>
@@ -1072,14 +1085,13 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, height: 64, gap: 12,
     zIndex: 10, backgroundColor: '#fff',
   },
-  close: { fontSize: 18 },
   appBarTitles: { flex: 1 },
   appBarDe: { fontSize: 16, fontWeight: '600' },
   appBarEn: { fontSize: 12, color: '#666' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#ccc' },
   missionDe: { fontSize: 20, fontWeight: '600', textAlign: 'center' },
   missionEn: { fontSize: 15, color: '#666', marginTop: 4, textAlign: 'center' },
-  warningIcon: { fontSize: 40, marginBottom: 16 },
+  warningIcon: { marginBottom: 16 },
   failedLabel: { fontSize: 18, fontWeight: '600', marginBottom: 24 },
   ctaRow: { width: 200 },
   npcBanner: {
@@ -1098,13 +1110,11 @@ const s = StyleSheet.create({
   npcIconRow: { flexDirection: 'row', gap: 12, marginTop: 4, paddingHorizontal: 2 },
   translationText: { fontSize: 13, color: '#555', marginTop: 4, paddingHorizontal: 2 },
   globeSpinner: { width: 20, height: 20 },
-  globeIcon: { fontSize: 14, color: '#bbb' },
-  globeIconActive: { color: '#1A1A1A' },
-  retryIcon: { fontSize: 16, color: '#555' },
   speechNotice: { marginHorizontal: 16, marginBottom: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#F0F0F0' },
   speechNoticeText: { fontSize: 14, color: '#1A1A1A', textAlign: 'center' },
   hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
-  hintSuggestionLabel: { fontSize: 11, color: '#888', marginBottom: 4 },
+  hintSuggestionLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
+  hintSuggestionLabel: { fontSize: 11, color: '#888' },
   hintBubble: {
     borderWidth: 1.5, borderColor: '#ccc', borderStyle: 'dashed', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fafafa',
@@ -1117,7 +1127,6 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   hintBadgeActive: { backgroundColor: '#1A1A1A' },
-  hintBadgeIcon: { fontSize: 16 },
   hintLabel: { fontSize: 10, color: '#555', marginTop: 3 },
   learnerBubbleRow: { alignSelf: 'flex-end', maxWidth: '85%', alignItems: 'flex-end' },
   learnerBubble: {
@@ -1131,10 +1140,7 @@ const s = StyleSheet.create({
   },
   editInput: { color: '#fff', fontSize: 15, padding: 0, minWidth: 120 },
   editActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 8 },
-  editSave: { fontSize: 18, color: '#fff', fontWeight: '600' },
-  editCancel: { fontSize: 16, color: '#aaa' },
   editPencil: { marginTop: 4 },
-  editPencilIcon: { fontSize: 13, color: '#bbb' },
   bubbleText: { fontSize: 15 },
   learnerBubbleText: { color: '#fff' },
   speakerBtn: { paddingBottom: 2 },
@@ -1151,6 +1157,7 @@ const s = StyleSheet.create({
     flex: 1, backgroundColor: '#1A1A1A', borderRadius: 24,
     paddingVertical: 14, alignItems: 'center',
   },
+  speakBtnInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   speakBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   missionBtn: { alignItems: 'center', width: 56 },
   missionBadge: {

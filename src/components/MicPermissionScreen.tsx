@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ArrowLeft, Mic } from 'lucide-react-native';
 import { Button } from 'tamagui';
 import { APP_NAME } from '../../constants/app';
 import { sharedPlayer } from '../audio/sharedPlayer.web';
@@ -28,13 +29,13 @@ export default function MicPermissionScreen({ onGranted, onDecline, onBack }: Pr
       {onBack && (
         <View style={s.appBar}>
           <TouchableOpacity onPress={onBack}>
-            <Text style={s.backArrow}>←</Text>
+            <ArrowLeft size={22} color="#1A1A1A" />
           </TouchableOpacity>
         </View>
       )}
 
       <View style={s.body}>
-        <Text style={s.micIcon}>🎙️</Text>
+        <Mic size={36} color="#1A1A1A" style={s.micIcon} />
         <Text style={s.title}>Before we talk</Text>
 
         <Text style={s.para}>
@@ -63,9 +64,8 @@ export default function MicPermissionScreen({ onGranted, onDecline, onBack }: Pr
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   appBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 64, backgroundColor: '#fff', zIndex: 1 },
-  backArrow: { fontSize: 22, color: '#1A1A1A' },
   body: { flex: 1, paddingHorizontal: 24, paddingTop: 32 },
-  micIcon: { fontSize: 36, marginBottom: 16 },
+  micIcon: { marginBottom: 16 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 24 },
   para: { fontSize: 15, lineHeight: 22, color: '#333', marginBottom: 16 },
   small: { fontSize: 12, color: '#888', marginTop: 8 },
