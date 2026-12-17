@@ -162,3 +162,32 @@ test.describe('bubble translation', () => {
     expect(translationCallCount).toBe(1); // still one call
   });
 });
+
+test.describe('hint timing', () => {
+  test('a hint that arrives after the learner has spoken is not shown', async ({ page }) => {
+    let releaseHint: () => void = () => {};
+    const hintHeld = new Promise<void>(r => { releaseHint = r; });
+    await page.route('**/api/gemini**', async r => {
+      const body = r.request().postDataJSON();
+      if (body.type === 'hint') {
+        await hintHeld; // the hint is slow: it only returns after the learner's turn
+        return r.fulfill({ json: { status: 'ok', result: { learning: 'Ein spätes Croissant, bitte.' } } });
+      }
+      return r.fulfill({ json: { status: 'ok', result: { completedTaskIds: [], npcSaidGoodbye: false, npcLanguageOk: true } } });
+    });
+
+    await start(page);
+    await page.getByTestId('hint-btn').click();
+
+    // The learner speaks before the hint comes back
+    await page.getByText('🎙  Speak').click();
+    await page.getByText('■ Stop').waitFor();
+    await page.waitForTimeout(350);
+    await page.getByText('■ Stop').click();
+    await expect(page.getByText('Mittel, bitte.')).toBeVisible({ timeout: 5000 });
+
+    releaseHint();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText('Ein spätes Croissant, bitte.')).not.toBeVisible();
+  });
+});

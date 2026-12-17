@@ -116,6 +116,7 @@ export default function ConversationScreen() {
   const npcRoleEnRef = useRef('');
   const tickTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevCompletedCountRef = useRef(0);
+  const learnerTurnCountRef = useRef(0); // a hint asked for before the latest learner turn is stale
 
   const mission = missions.find(m => m.id === missionId);
   const location = mission ? locations.find(l => l.id === mission.locationId) : null;
@@ -278,6 +279,7 @@ export default function ConversationScreen() {
                     { id: `l-${Date.now()}`, speaker: 'learner', text: lText },
                   ]);
                   setTaskSheetOpen(false);
+                  learnerTurnCountRef.current += 1;
                   setHintText(null);
                   // Fire turn check immediately after learner line — faster than waiting for NPC
                   const checkTranscript = transcriptRef.current;
@@ -604,6 +606,7 @@ export default function ConversationScreen() {
   async function handleHint() {
     if (hintLoading || !mission || !location) return;
     setHintLoading(true);
+    const askedAtTurn = learnerTurnCountRef.current;
     const state = missionStateRef.current;
     const openTasks = mission.tasks.filter(t => !state.completedTaskIds.has(t.id));
     const openTasksStr = openTasks.map(t => `${t.id}: ${t.text.en ?? ''}`).join('\n');
@@ -619,6 +622,8 @@ export default function ConversationScreen() {
       vocab: getVocabString(missionId),
     });
     setHintLoading(false);
+    // The learner spoke while the hint was loading: it answers an old line, so drop it.
+    if (learnerTurnCountRef.current !== askedAtTurn) return;
     if (text) {
       setHintText(text);
       setTaskSheetOpen(false);
