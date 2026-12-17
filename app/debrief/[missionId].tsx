@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, X } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { fetchDebrief, logRating } from '../../src/gemini/client';
 import type { DebriefResult, DebriefTip } from '../../src/data/types';
@@ -111,7 +111,7 @@ function AccordionPanel({
     <View style={s.accordion} testID={testID}>
       <TouchableOpacity style={s.accordionHeader} onPress={onToggle} accessibilityRole="button">
         <Text style={s.accordionTitle}>{title}</Text>
-        <Text style={s.chevron}>{isOpen ? '▲' : '▼'}</Text>
+        {isOpen ? <ChevronUp size={14} color="#999" /> : <ChevronDown size={14} color="#999" />}
       </TouchableOpacity>
       {isOpen && <View style={s.accordionBody}>{children}</View>}
     </View>
@@ -242,9 +242,10 @@ export default function DebriefScreen() {
             testID="debrief-words-cell"
           >
             <Text style={s.gridValue} testID="debrief-words">{result.wordsPractised.length}</Text>
-            <Text style={s.gridLabel}>
-              Words practised{result.wordsPractised.length > 0 ? '  ›' : ''}
-            </Text>
+            <View style={s.gridLabelRow}>
+              <Text style={s.gridLabel}>Words practised</Text>
+              {result.wordsPractised.length > 0 && <ChevronRight size={12} color="#666" />}
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -398,7 +399,8 @@ const s = StyleSheet.create({
   gridCell: { flex: 1, alignItems: 'center', paddingVertical: 16 },
   gridCellBorder: { borderRightWidth: 1, borderRightColor: '#e0e0e0' },
   gridValue: { fontSize: 24, fontWeight: '700', color: '#1a1a1a' },
-  gridLabel: { fontSize: 12, color: '#666', marginTop: 2 },
+  gridLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 },
+  gridLabel: { fontSize: 12, color: '#666' },
   // Accordions
   accordions: { paddingHorizontal: 16, gap: 8 },
   accordion: {
@@ -416,7 +418,6 @@ const s = StyleSheet.create({
     backgroundColor: '#fafafa',
   },
   accordionTitle: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
-  chevron: { fontSize: 11, color: '#999' },
   accordionBody: { padding: 16, gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e0e0e0' },
   feedbackRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, flexWrap: 'wrap' },
   feedbackLabel: { fontSize: 12, color: '#888', fontWeight: '600', minWidth: 72, paddingTop: 2 },
