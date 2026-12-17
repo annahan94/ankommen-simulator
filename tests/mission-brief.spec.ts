@@ -31,6 +31,13 @@ test.describe('mission brief — cafe-order-coffee', () => {
     await expect(startBtn).toBeEnabled();
   });
 
+  test('tapping Vocabulary button again closes the sheet', async ({ page }) => {
+    await page.getByRole('button', { name: 'Vocabulary' }).click();
+    await expect(page.getByText('der Cappuccino')).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Vocabulary' }).click();
+    await expect(page.getByTestId('vocab-sheet-overlay')).not.toBeAttached({ timeout: 2000 });
+  });
+
   test('tapping the dimmed area above the vocab sheet closes it', async ({ page }) => {
     await page.getByRole('button', { name: 'Vocabulary' }).click();
     await expect(page.getByText('der Cappuccino')).toBeVisible({ timeout: 5000 });

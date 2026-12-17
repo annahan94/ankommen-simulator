@@ -64,8 +64,8 @@ export default function MissionBriefScreen() {
       <View style={s.footer}>
         <View style={s.buttonRow}>
           <Button
-            variant="outlined"
-            onPress={() => setVocabOpen(true)}
+            variant={vocabOpen ? undefined : 'outlined'}
+            onPress={() => setVocabOpen(o => !o)}
           >
             Vocabulary
           </Button>
