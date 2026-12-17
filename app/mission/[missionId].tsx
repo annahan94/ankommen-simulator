@@ -88,7 +88,7 @@ export default function MissionBriefScreen() {
 
 const s = StyleSheet.create({
   flex: { flex: 1, backgroundColor: '#fff' },
-  contentArea: { flex: 1, position: 'relative' },
+  contentArea: { flex: 1, position: 'relative', overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
   appBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 64, gap: 12, backgroundColor: '#fff', zIndex: 1 },
   backArrow: { fontSize: 22 },
@@ -99,6 +99,6 @@ const s = StyleSheet.create({
   task: { marginBottom: 20 },
   taskEn: { fontSize: 16, fontWeight: '600' },
   taskDe: { fontSize: 14, color: '#666', marginTop: 2 },
-  footer: { paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12, gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc' },
+  footer: { paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12, gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc', backgroundColor: '#fff', zIndex: 10 },
   buttonRow: { width: '100%' },
 });
