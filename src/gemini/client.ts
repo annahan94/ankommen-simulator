@@ -114,6 +114,34 @@ export async function fetchTranslation(params: TranslationParams): Promise<strin
   return json.result?.translation ?? null;
 }
 
+// --- Text-to-speech ---
+
+// Session-scoped cache: keyed by "voice|text". Prevents duplicate TTS requests within a tab session.
+const ttsCache = new Map<string, { data: string; mimeType: string }>();
+
+export async function fetchTts(
+  text: string,
+  voice: string,
+): Promise<{ data: string; mimeType: string } | null> {
+  const key = `${voice}|${text}`;
+  if (ttsCache.has(key)) return ttsCache.get(key)!;
+
+  let res: Response;
+  try {
+    res = await post({ type: 'tts', text, voice });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+
+  const json = await res.json() as { status: string; data?: string; mimeType?: string };
+  if (json.status !== 'ok' || !json.data || !json.mimeType) return null;
+
+  const clip = { data: json.data, mimeType: json.mimeType };
+  ttsCache.set(key, clip);
+  return clip;
+}
+
 // --- Rating log ---
 
 export type RatingLogParams = {

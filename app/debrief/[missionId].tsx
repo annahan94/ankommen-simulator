@@ -9,6 +9,7 @@ import { APP_NAME } from '../../constants/app';
 import missionsData from '../../src/data/missions.json';
 import { addVocabPlurals, getLocations } from '../../src/data/load';
 import { defaultSettings, getText } from '../../src/state/settings';
+import SpeakerButton, { DEFAULT_TTS_VOICE } from '../../src/components/SpeakerButton';
 
 function pickNextMission(currentMissionId: string, locationId: string): string {
   const siblings = (missionsData as Array<{ id: string; locationId: string }>)
@@ -98,8 +99,7 @@ function WordsSheet({
                 <Text style={ws.de}>{w.learning}</Text>
                 <Text style={ws.en}>{w.translation}</Text>
               </View>
-              {/* Speaker icon: disabled until tier 3 */}
-              <Text style={ws.speaker}>🔇</Text>
+              <SpeakerButton text={w.learning} voice={DEFAULT_TTS_VOICE} />
             </View>
           ))}
         </ScrollView>
@@ -271,8 +271,7 @@ export default function DebriefScreen() {
                   <View style={s.feedbackRow}>
                     <Text style={s.feedbackLabel}>You said</Text>
                     <Text style={s.feedbackQuote}>"{item.youSaid}"</Text>
-                    {/* Speaker icon: disabled until tier 3 */}
-                    <Text style={s.speakerDisabled}>🔇</Text>
+                    <SpeakerButton text={item.youSaid} voice={DEFAULT_TTS_VOICE} />
                   </View>
                   <Text style={s.feedbackWhy}>{cleanText(item.why)}</Text>
                 </AccordionPanel>
@@ -289,12 +288,12 @@ export default function DebriefScreen() {
                 <View style={s.feedbackRow}>
                   <Text style={s.feedbackLabel}>You said</Text>
                   <Text style={s.feedbackQuote}>"{item.tip.youSaid}"</Text>
-                  <Text style={s.speakerDisabled}>🔇</Text>
+                  <SpeakerButton text={item.tip.youSaid} voice={DEFAULT_TTS_VOICE} />
                 </View>
                 <View style={s.feedbackRow}>
                   <Text style={s.feedbackLabel}>Suggestion</Text>
                   <Text style={s.feedbackQuote}>"{item.tip.suggestion}"</Text>
-                  <Text style={s.speakerDisabled}>🔇</Text>
+                  <SpeakerButton text={item.tip.suggestion} voice={DEFAULT_TTS_VOICE} />
                 </View>
                 <Text style={s.feedbackWhy}>{cleanText(item.tip.why)}</Text>
               </AccordionPanel>

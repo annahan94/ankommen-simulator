@@ -1,6 +1,7 @@
 import { Sheet, Text } from 'tamagui';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import type { VocabItem } from '../data/types';
+import SpeakerButton, { DEFAULT_TTS_VOICE } from './SpeakerButton';
 
 type Props = {
   open: boolean;
@@ -40,8 +41,7 @@ export default function VocabSheet({ open, onOpenChange, vocab }: Props) {
                     {item.plural?.en ? ` / ${item.plural.en}` : ''}
                   </Text>
                 </View>
-                {/* Speaker icon — disabled until tier 3 */}
-                <Text style={s.speaker}>♪</Text>
+                {item.de ? <SpeakerButton text={item.de} voice={DEFAULT_TTS_VOICE} /> : null}
               </View>
             ))}
           </View>

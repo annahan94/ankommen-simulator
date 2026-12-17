@@ -1,5 +1,32 @@
 // 24 kHz 16-bit mono PCM player via the Web Audio API (browser only).
 
+// Play a single complete 24 kHz PCM clip (base64-encoded). Returns a stop function.
+// Used by SpeakerButton for TTS clips; separate from the streaming NPC player.
+export function playPcmClip(
+  base64: string,
+  onEnded: () => void,
+): () => void {
+  const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  const ctx = new AudioContext({ sampleRate: 24000 });
+  const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+  const float32 = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+  const buffer = ctx.createBuffer(1, float32.length, 24000);
+  buffer.copyToChannel(float32, 0);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.onended = () => { void ctx.close(); onEnded(); };
+  source.start(0);
+  return () => {
+    source.onended = null;
+    try { source.stop(); } catch {}
+    void ctx.close();
+    onEnded();
+  };
+}
+
+
 export class AudioPlayer {
   private ctx: AudioContext | null = null;
   private nextStartTime = 0;

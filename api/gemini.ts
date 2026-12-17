@@ -279,6 +279,56 @@ async function handleTranslation(apiKey: string, body: Record<string, string>, r
   res.json({ status: 'ok', result: sanitiseObject(result.data) });
 }
 
+// --- Text-to-speech ---
+
+const TTS_MODEL = 'gemini-3.8-flash-tts';
+
+async function handleTts(apiKey: string, body: Record<string, string>, res: VercelResponse): Promise<void> {
+  const { text, voice } = body;
+  if (!text || !voice) {
+    res.status(400).json({ error: 'text and voice required' });
+    return;
+  }
+
+  let ttsRes: Response;
+  try {
+    ttsRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+          },
+        }),
+      },
+    );
+  } catch {
+    res.status(200).json({ status: 'refused' });
+    return;
+  }
+
+  if (!ttsRes.ok) {
+    console.log(`TTS API error ${ttsRes.status}`);
+    res.status(200).json({ status: 'refused' });
+    return;
+  }
+
+  const json = await ttsRes.json() as {
+    candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { mimeType: string; data: string } }> } }>;
+  };
+  const part = json.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+  if (!part) {
+    res.status(200).json({ status: 'refused' });
+    return;
+  }
+
+  res.json({ status: 'ok', data: part.data, mimeType: part.mimeType });
+}
+
 // --- Rating log ---
 
 function handleRatingLog(body: Record<string, string>, res: VercelResponse): void {
@@ -309,6 +359,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (type === 'hint') return handleHint(apiKey, body, res);
   if (type === 'translation') return handleTranslation(apiKey, body, res);
   if (type === 'rating-log') return void handleRatingLog(body, res);
+  if (type === 'tts') return handleTts(apiKey, body, res);
 
   res.status(400).json({ error: 'unknown type' });
 }
