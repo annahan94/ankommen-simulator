@@ -920,7 +920,7 @@ export default function ConversationScreen() {
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             testID={`globe-btn-${b.id}`}
                           >
-                            <Languages size={14} color={translationShown ? '#1A1A1A' : '#bbb'} />
+                            <Languages size={14} color={translationShown ? '#1A1A1A' : '#555'} />
                           </TouchableOpacity>
                     )}
                   </View>
@@ -939,7 +939,15 @@ export default function ConversationScreen() {
                 const oldLine = `L: ${oldText}\n`;
                 const newLine = `L: ${newText}\n`;
                 transcriptRef.current = transcriptRef.current.replace(oldLine, newLine);
-                setBubbles(prev => prev.map(x => x.id === editingBubbleId ? { ...x, text: newText } : x));
+                // Truncate transcript after the edited line so stale NPC lines don't become context.
+                const cutAt = transcriptRef.current.indexOf(newLine);
+                if (cutAt !== -1) transcriptRef.current = transcriptRef.current.slice(0, cutAt + newLine.length);
+                // Remove all bubbles after the edited one — the NPC will reply fresh.
+                setBubbles(prev => {
+                  const idx = prev.findIndex(x => x.id === editingBubbleId);
+                  const updated = prev.map(x => x.id === editingBubbleId ? { ...x, text: newText } : x);
+                  return idx === -1 ? updated : updated.slice(0, idx + 1);
+                });
                 // The NPC answers the corrected line as the learner's next turn (spec convo-11).
                 learnerTurnCountRef.current += 1;
                 setHintText(null);
@@ -971,7 +979,7 @@ export default function ConversationScreen() {
                     />
                     <View style={s.editActions}>
                       <TouchableOpacity onPress={saveEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                        <Check size={18} color="#fff" strokeWidth={3} />
+                        <Check size={16} color="#fff" strokeWidth={3} />
                       </TouchableOpacity>
                       <TouchableOpacity onPress={() => setEditingBubbleId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                         <X size={16} color="#aaa" />
@@ -989,7 +997,7 @@ export default function ConversationScreen() {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={s.editPencil}
                   >
-                    <Pencil size={13} color="#bbb" />
+                    <Pencil size={13} color="#555" />
                   </TouchableOpacity>
                 )}
               </View>
