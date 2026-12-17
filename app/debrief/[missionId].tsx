@@ -317,6 +317,8 @@ export default function DebriefScreen() {
           })}
         </View>
 
+        {ttsError && <SpeechNotice message={ttsError} />}
+
         {/* Session rating */}
         <View style={s.ratingSection}>
           <Text style={s.ratingHeading}>How was the session?</Text>
@@ -346,8 +348,6 @@ export default function DebriefScreen() {
             <Text style={s.ratingConfirm}>Thank you. Your feedback helps improve {APP_NAME}.</Text>
           )}
         </View>
-
-        {ttsError && <SpeechNotice message={ttsError} />}
 
         {/* Practise more — picks a random sibling mission; falls back to current if only one in location */}
         <View style={s.footer}>
