@@ -119,7 +119,19 @@ export class LiveSession {
     this.ws.onclose = () => callbacks.onClose();
   }
 
-  sendText(text: string) {
+  // Sends a typed learner turn (e.g. a corrected line). A steering note, if given, goes first
+  // as a hidden turn, the same way sendAudio sends it.
+  sendText(text: string, note?: string) {
+    if (note) {
+      this.ws.send(
+        JSON.stringify({
+          clientContent: {
+            turns: [{ role: 'user', parts: [{ text: note }] }],
+            turnComplete: false,
+          },
+        }),
+      );
+    }
     this.ws.send(
       JSON.stringify({
         clientContent: {

@@ -121,6 +121,9 @@ export default function ConversationScreen() {
   const liveReplyRef = useRef(false); // the barista's live reply is still arriving
   const mutedRef = useRef(false); // learner paused the live reply: keep its audio, don't play it
   const pendingAudioRef = useRef<{ bytes: Uint8Array; note?: string } | null>(null);
+  const pendingEditRef = useRef<string | null>(null); // corrected line held until an interrupted reply ends
+  const awaitingEditReplyRef = useRef(false); // corrected line sent, NPC's reply not finished yet
+  const editReplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const missionStateRef = useRef<MissionState>(createMissionState());
@@ -170,6 +173,61 @@ export default function ConversationScreen() {
       setSpeakPhase('idle');
       showSpeechNotice('speechInaudible');
     }, TRANSCRIPT_TIMEOUT_MS);
+  }
+
+  // A corrected line goes as text, so no transcript comes back: wait for the NPC's reply to end
+  // instead. Speak shows a spinner meanwhile; if no reply comes, it returns quietly.
+  function stopAwaitingEditReply() {
+    awaitingEditReplyRef.current = false;
+    if (editReplyTimerRef.current) {
+      clearTimeout(editReplyTimerRef.current);
+      editReplyTimerRef.current = null;
+    }
+  }
+
+  function sendEditedLine(text: string) {
+    if (!sessionRef.current) return;
+    sessionRef.current.sendText(text, nextNote());
+    trackerLearnerRef.current = text; // the topic tracker reads it when the reply ends
+    stopAwaitingEditReply();
+    awaitingEditReplyRef.current = true;
+    setSpeakPhase('transcribing');
+    editReplyTimerRef.current = setTimeout(() => {
+      if (!awaitingEditReplyRef.current) return;
+      stopAwaitingEditReply();
+      setSpeakPhase('idle');
+    }, TRANSCRIPT_TIMEOUT_MS);
+  }
+
+  // Turn check for a corrected learner line (spec convo-11: an edit can complete a task).
+  function runEditTurnCheck(transcript: string) {
+    if (!mission) return;
+    const state = missionStateRef.current;
+    const openTasks = mission.tasks.filter(t => !state.completedTaskIds.has(t.id));
+    if (openTasks.length === 0) return;
+    const keyPhraseMap = getKeyPhrasesForTasks(missionId ?? '');
+    const openTasksStr = openTasks.map(t => `${t.id}: ${t.text.en ?? ''}`).join('\n');
+    const keyPhrasesStr = openTasks
+      .map(t => {
+        const pos = parseInt(t.id.split('-').pop() ?? '0', 10);
+        const phrases = keyPhraseMap.get(pos) ?? [];
+        return phrases.length ? `${t.id}: ${phrases.join(' / ')}` : null;
+      })
+      .filter((x): x is string => x !== null)
+      .join('\n');
+    void (async () => {
+      const result = await checkTurn({
+        learningLanguageName: LEARNING_LANGUAGE_NAME,
+        npcRoleEn: npcRoleEnRef.current,
+        transcript,
+        openTasks: openTasksStr,
+        keyPhrases: keyPhrasesStr,
+      });
+      if (result) {
+        applyTurnCheck(missionStateRef.current, result);
+        setCompletedTaskIds(new Set(missionStateRef.current.completedTaskIds));
+      }
+    })();
   }
 
   // --- Phase 1: check mic permission ---
@@ -237,6 +295,8 @@ export default function ConversationScreen() {
         liveReplyRef.current = false;
         mutedRef.current = false;
         pendingAudioRef.current = null;
+        pendingEditRef.current = null;
+        stopAwaitingEditReply();
         missionStateRef.current = createMissionState();
         languageReminderRef.current = promptData.languageReminder ?? '';
         languageReminderDueRef.current = false;
@@ -374,6 +434,11 @@ export default function ConversationScreen() {
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
+              // The NPC finished answering a corrected line: Speak comes back.
+              if (awaitingEditReplyRef.current) {
+                stopAwaitingEditReply();
+                setSpeakPhase('idle');
+              }
               // Gemini finished a turn without ever sending the learner's words: unclear audio.
               if (awaitingTranscriptRef.current) {
                 stopAwaitingTranscript();
@@ -446,12 +511,19 @@ export default function ConversationScreen() {
                 // (onNpc was called above), so its state is current.
                 sessionRef.current.sendAudio(bytes, nextNote());
                 startAwaitingTranscript();
+              } else if (interruptedRef.current && pendingEditRef.current && sessionRef.current) {
+                // A corrected line saved while the NPC was still replying goes out now.
+                const text = pendingEditRef.current;
+                interruptedRef.current = false;
+                pendingEditRef.current = null;
+                sendEditedLine(text);
               } else {
                 interruptedRef.current = false;
               }
             },
             onClose() {
               stopAwaitingTranscript();
+              stopAwaitingEditReply();
               setSpeakPhase(p => (p === 'transcribing' ? 'idle' : p));
             },
             onError() {
@@ -508,6 +580,7 @@ export default function ConversationScreen() {
       if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
       if (tickTimeoutRef.current) clearTimeout(tickTimeoutRef.current);
       if (transcriptTimerRef.current) clearTimeout(transcriptTimerRef.current);
+      if (editReplyTimerRef.current) clearTimeout(editReplyTimerRef.current);
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
   }, []);
@@ -866,6 +939,20 @@ export default function ConversationScreen() {
                 const newLine = `L: ${newText}\n`;
                 transcriptRef.current = transcriptRef.current.replace(oldLine, newLine);
                 setBubbles(prev => prev.map(x => x.id === editingBubbleId ? { ...x, text: newText } : x));
+                // The NPC answers the corrected line as the learner's next turn (spec convo-11).
+                learnerTurnCountRef.current += 1;
+                setHintText(null);
+                runEditTurnCheck(transcriptRef.current);
+                if (liveReplyRef.current) {
+                  // NPC still replying: stop its voice and send once its turn ends, as Speak does.
+                  interruptedRef.current = true;
+                  stopNpcAudio();
+                  pendingEditRef.current = newText;
+                  setSpeakPhase('transcribing');
+                } else {
+                  if (isNpcPlaying) stopNpcAudio();
+                  sendEditedLine(newText);
+                }
               }
               setEditingBubbleId(null);
             }

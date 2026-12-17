@@ -90,6 +90,10 @@ function installFakes() {
       if (m.clientContent) {
         const text = m.clientContent.turns[0].parts[0].text;
         fake.log.push(`${m.clientContent.turnComplete ? 'TURN' : 'NOTE'} ${text}`);
+        // A typed learner turn (a corrected line) gets an answer; the greeting command does not.
+        if (m.clientContent.turnComplete && !String(text).startsWith('Jetzt anfangen')) {
+          setTimeout(() => this.say(fake.replies.shift() ?? 'Gerne.', fake.pieces), fake.replyDelay);
+        }
       }
       if (m.realtimeInput?.text) fake.log.push(`TEXT ${m.realtimeInput.text}`);
       if (m.realtimeInput?.audio && !this.answering) {
@@ -305,4 +309,27 @@ test('a silent recording is not sent, and the learner sees "No audio recorded"',
   await expect(page.getByTestId('speech-notice')).toContainText('No audio recorded', { timeout: 5000 });
   await expect(speakBtn(page)).toBeVisible();
   expect(await count(page, 'AUDIO')).toBe(0);
+});
+
+test('an edited line goes to the NPC, which answers it; the turn check reads the edit', async ({ page }) => {
+  const checks: string[] = [];
+  page.on('request', r => {
+    if (r.url().includes('/api/gemini')) {
+      const b = r.postDataJSON();
+      if (b?.type === 'turn-check') checks.push(b.transcript);
+    }
+  });
+  await start(page);
+  await exchange(page); // learner bubble "Mittel, bitte." and the reply "Welche Größe darf es sein?"
+  await page.getByText('✏').click();
+  await page.locator('input, textarea').first().fill('Groß, bitte.');
+  await page.getByText('✓').last().click();
+
+  await expect(page.getByText('Groß, bitte.')).toBeVisible();
+  await expect.poll(async () => (await log(page)).filter(x => x === 'TURN Groß, bitte.').length).toBe(1);
+  await expect(page.getByText('Welche Milch möchtest du?')).toBeVisible({ timeout: 5000 }); // the NPC's new answer
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible(); // its old reply stays
+  await expect(speakBtn(page)).toBeVisible({ timeout: 5000 });
+  await expect(page.getByTestId('speech-notice')).toHaveCount(0); // no "Inaudible" after a typed line
+  expect(checks.some(t => t.includes('L: Groß, bitte.') && !t.includes('L: Mittel, bitte.'))).toBe(true);
 });
