@@ -90,6 +90,7 @@ export default function ConversationScreen() {
   const [translationCache, setTranslationCache] = useState<Record<string, string>>({});
   const [translationVisible, setTranslationVisible] = useState<Set<string>>(new Set());
   const [translationLoading, setTranslationLoading] = useState<Set<string>>(new Set());
+  const [translationFailed, setTranslationFailed] = useState<Set<string>>(new Set()); // shows ↻
 
   // Refs
   const pendingNpcTextRef = useRef('');
@@ -640,6 +641,7 @@ export default function ConversationScreen() {
     setTranslationVisible(prev => new Set(prev).add(bubbleId));
     if (translationCache[bubbleId]) return; // already fetched
     if (!mission || !location) return;
+    setTranslationFailed(prev => { const s = new Set(prev); s.delete(bubbleId); return s; });
     setTranslationLoading(prev => new Set(prev).add(bubbleId));
     const text = await fetchTranslation({
       translationLanguageName: TRANSLATION_LANGUAGE_NAME,
@@ -652,6 +654,10 @@ export default function ConversationScreen() {
     setTranslationLoading(prev => { const s = new Set(prev); s.delete(bubbleId); return s; });
     if (text) {
       setTranslationCache(prev => ({ ...prev, [bubbleId]: text }));
+    } else {
+      // Failed: switch the globe off and show ↻ in its place; tapping ↻ tries again.
+      setTranslationVisible(prev => { const s = new Set(prev); s.delete(bubbleId); return s; });
+      setTranslationFailed(prev => new Set(prev).add(bubbleId));
     }
   }
 
@@ -756,6 +762,15 @@ export default function ConversationScreen() {
                     {!isPending && (
                       translationFetching
                         ? <ActivityIndicator size="small" color="#bbb" style={s.globeSpinner} />
+                        : translationFailed.has(b.id)
+                        ? <TouchableOpacity
+                            onPress={() => void handleTranslationToggle(b.id, b.text)}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            testID={`retry-btn-${b.id}`}
+                            accessibilityLabel={uiText('translationRetry', settings)}
+                          >
+                            <Text style={s.retryIcon}>↻</Text>
+                          </TouchableOpacity>
                         : <TouchableOpacity
                             onPress={() => void handleTranslationToggle(b.id, b.text)}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -878,6 +893,7 @@ const s = StyleSheet.create({
   globeSpinner: { width: 20, height: 20 },
   globeIcon: { fontSize: 14, color: '#bbb' },
   globeIconActive: { color: '#1A1A1A' },
+  retryIcon: { fontSize: 16, color: '#555' },
   hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
   hintSuggestionLabel: { fontSize: 11, color: '#888', marginBottom: 4 },
   hintBubble: {

@@ -191,3 +191,32 @@ test.describe('hint timing', () => {
     await expect(page.getByText('Ein spätes Croissant, bitte.')).not.toBeVisible();
   });
 });
+
+test.describe('bubble translation failure', () => {
+  test('a failed translation shows ↻, and tapping it retries', async ({ page }) => {
+    let translationCallCount = 0;
+    await page.route('**/api/gemini**', r => {
+      const body = r.request().postDataJSON();
+      if (body.type === 'translation') {
+        translationCallCount++;
+        if (translationCallCount === 1) return r.fulfill({ json: { status: 'refused' } });
+        return r.fulfill({ json: { status: 'ok', result: { translation: 'Morning, what would you like?' } } });
+      }
+      return r.fulfill({ json: { status: 'ok', result: { completedTaskIds: [], npcSaidGoodbye: false, npcLanguageOk: true } } });
+    });
+
+    await start(page);
+    await page.getByTestId(/^globe-btn-/).first().click();
+
+    // First attempt fails: ↻ replaces the globe, no translation shows
+    const retry = page.getByTestId(/^retry-btn-/).first();
+    await expect(retry).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Morning, what would you like?')).not.toBeVisible();
+
+    // Tapping ↻ tries again and the translation appears
+    await retry.click();
+    await expect(page.getByText('Morning, what would you like?')).toBeVisible({ timeout: 5000 });
+    expect(translationCallCount).toBe(2);
+    await expect(page.getByTestId(/^retry-btn-/)).toHaveCount(0);
+  });
+});
