@@ -5,6 +5,7 @@ import { Button, Text } from 'tamagui';
 import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString, getPluralLookup } from '../../src/data/load';
 import { setDebriefStore } from '../../src/state/debriefData';
 import { trimSilence } from '../../src/audio/trim';
+import { checkSpeech } from '../../src/audio/speechCheck';
 import { createTracker } from '../../src/live/topicTracker';
 import { buildTurnNote } from '../../src/live/turnNote';
 import type { Tracker } from '../../src/live/topicTracker';
@@ -27,6 +28,10 @@ const CITY_NAME = cityName(settings);
 
 type Phase = 'checking' | 'permission' | 'connecting' | 'failed' | 'active';
 type SpeakPhase = 'idle' | 'recording' | 'transcribing';
+type SpeechNoticeKey = 'speechSilent' | 'speechTooShort' | 'speechInaudible';
+
+// After sending, how long to wait for Gemini's transcript of the learner before giving up.
+const TRANSCRIPT_TIMEOUT_MS = 10000;
 
 type Bubble = {
   id: string;
@@ -81,6 +86,7 @@ export default function ConversationScreen() {
   const [taskSheetOpen, setTaskSheetOpen] = useState(false);
   const [contentAreaHeight, setContentAreaHeight] = useState(0);
   const [npcSaidGoodbye, setNpcSaidGoodbye] = useState(false);
+  const [speechNotice, setSpeechNotice] = useState<SpeechNoticeKey | null>(null);
 
   // Hint (3.4)
   const [hintLoading, setHintLoading] = useState(false);
@@ -119,6 +125,9 @@ export default function ConversationScreen() {
   const tickTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevCompletedCountRef = useRef(0);
   const learnerTurnCountRef = useRef(0); // a hint asked for before the latest learner turn is stale
+  const awaitingTranscriptRef = useRef(false); // audio sent, learner's transcript not back yet
+  const transcriptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mission = missions.find(m => m.id === missionId);
   const location = mission ? locations.find(l => l.id === mission.locationId) : null;
@@ -129,6 +138,34 @@ export default function ConversationScreen() {
     const reminder = languageReminderDueRef.current ? languageReminderRef.current : '';
     languageReminderDueRef.current = false;
     return buildTurnNote(trackerRef.current?.note(), reminder);
+  }
+
+  // A short message above the footer (no speech heard). Hides itself after 5 seconds.
+  function showSpeechNotice(key: SpeechNoticeKey) {
+    setSpeechNotice(key);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setSpeechNotice(null), 5000);
+  }
+
+  function stopAwaitingTranscript() {
+    awaitingTranscriptRef.current = false;
+    if (transcriptTimerRef.current) {
+      clearTimeout(transcriptTimerRef.current);
+      transcriptTimerRef.current = null;
+    }
+  }
+
+  // Call right after the learner's audio goes to Gemini. If no transcript of it comes back,
+  // Speak returns to normal and the learner sees why, instead of a spinner that never ends.
+  function startAwaitingTranscript() {
+    stopAwaitingTranscript();
+    awaitingTranscriptRef.current = true;
+    transcriptTimerRef.current = setTimeout(() => {
+      if (!awaitingTranscriptRef.current) return;
+      stopAwaitingTranscript();
+      setSpeakPhase('idle');
+      showSpeechNotice('speechInaudible');
+    }, TRANSCRIPT_TIMEOUT_MS);
   }
 
   // --- Phase 1: check mic permission ---
@@ -324,6 +361,7 @@ export default function ConversationScreen() {
             },
             onLearnerTranscript(text) {
               if (cancelled && !handedOff) return;
+              stopAwaitingTranscript();
               setSpeakPhase('idle');
               learnerFinalizedRef.current = false;
               learnerTranscriptRef.current += text;
@@ -332,6 +370,12 @@ export default function ConversationScreen() {
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
+              // Gemini finished a turn without ever sending the learner's words: unclear audio.
+              if (awaitingTranscriptRef.current) {
+                stopAwaitingTranscript();
+                setSpeakPhase('idle');
+                showSpeechNotice('speechInaudible');
+              }
               liveReplyRef.current = false;
               mutedRef.current = false;
               const finalText = pendingNpcTextRef.current;
@@ -397,12 +441,17 @@ export default function ConversationScreen() {
                 // Call note() here — the tracker has just processed the NPC's interrupted turn
                 // (onNpc was called above), so its state is current.
                 sessionRef.current.sendAudio(bytes, nextNote());
+                startAwaitingTranscript();
               } else {
                 interruptedRef.current = false;
               }
             },
-            onClose() {},
+            onClose() {
+              stopAwaitingTranscript();
+              setSpeakPhase(p => (p === 'transcribing' ? 'idle' : p));
+            },
             onError() {
+              stopAwaitingTranscript();
               if (!cancelled || handedOff) {
                 if (attempt === connectAttempt.current) {
                   clearTimeout(timer);
@@ -454,6 +503,8 @@ export default function ConversationScreen() {
       micRef.current?.stop();
       if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
       if (tickTimeoutRef.current) clearTimeout(tickTimeoutRef.current);
+      if (transcriptTimerRef.current) clearTimeout(transcriptTimerRef.current);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
   }, []);
 
@@ -471,6 +522,7 @@ export default function ConversationScreen() {
     void sharedPlayer.unlock(); // unlock AudioContext on first user gesture
     if (speakPhase === 'idle') {
       if (micRef.current) return; // microphone still starting: ignore extra taps
+      setSpeechNotice(null);
       // Block incoming audio only while a live reply is arriving. A replay has no turnComplete,
       // so treating it as an interrupt would hold every later recording forever.
       if (liveReplyRef.current) interruptedRef.current = true;
@@ -487,6 +539,13 @@ export default function ConversationScreen() {
       const rawBytes = micRef.current?.stop() ?? new Uint8Array(0);
       micRef.current = null;
       if (rawBytes.length > 0 && sessionRef.current) {
+        // Silent or too short: don't send it, say why, and let the learner try again.
+        const verdict = checkSpeech(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
+        if (verdict !== 'ok') {
+          setSpeakPhase('idle');
+          showSpeechNotice(verdict === 'silent' ? 'speechSilent' : 'speechTooShort');
+          return;
+        }
         setSpeakPhase('transcribing');
         const trimmed = trimSilence(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
         const bytes = trimmed.length > 0 ? new Uint8Array(trimmed.buffer) : rawBytes;
@@ -497,6 +556,7 @@ export default function ConversationScreen() {
           pendingAudioRef.current = { bytes };
         } else {
           sessionRef.current.sendAudio(bytes, nextNote());
+          startAwaitingTranscript();
         }
       } else {
         setSpeakPhase('idle');
@@ -592,6 +652,8 @@ export default function ConversationScreen() {
                 setPlayingBubbleId(null);
                 micRef.current?.stop();
                 micRef.current = null;
+                stopAwaitingTranscript();
+                setSpeechNotice(null);
                 setSpeakPhase('idle');
                 setPhase('connecting');
               }}
@@ -810,6 +872,11 @@ export default function ConversationScreen() {
         />
       </View>
 
+      {speechNotice && (
+        <View style={s.speechNotice} testID="speech-notice">
+          <Text style={s.speechNoticeText}>{uiText(speechNotice, settings)}</Text>
+        </View>
+      )}
       <View style={s.footer}>
         <View style={s.footerRow}>
           <TouchableOpacity style={s.missionBtn} onPress={() => setTaskSheetOpen(o => !o)}>
@@ -894,6 +961,8 @@ const s = StyleSheet.create({
   globeIcon: { fontSize: 14, color: '#bbb' },
   globeIconActive: { color: '#1A1A1A' },
   retryIcon: { fontSize: 16, color: '#555' },
+  speechNotice: { marginHorizontal: 16, marginBottom: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#F0F0F0' },
+  speechNoticeText: { fontSize: 14, color: '#1A1A1A', textAlign: 'center' },
   hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
   hintSuggestionLabel: { fontSize: 11, color: '#888', marginBottom: 4 },
   hintBubble: {

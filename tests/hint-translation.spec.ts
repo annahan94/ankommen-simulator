@@ -18,8 +18,18 @@ function installFakes() {
   window.AudioContext = class extends RealContext {
     constructor(o?: AudioContextOptions) { super(o); }
   };
-  const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  navigator.mediaDevices.getUserMedia = async c => open(c);
+  // A steady tone stands in for a voice (Chrome's fake microphone only beeps twice a second).
+  navigator.mediaDevices.getUserMedia = async () => {
+    const ctx = new RealContext();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 220;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.3;
+    const dest = ctx.createMediaStreamDestination();
+    osc.connect(gain).connect(dest);
+    osc.start();
+    return dest.stream;
+  };
   const RealSocket = window.WebSocket;
   class FakeLive {
     readyState = 0;

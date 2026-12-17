@@ -50,7 +50,8 @@
     "test-voice-loop": "playwright test tests/conversation-voice-loop.spec.ts",
     "test-tracker": "tsx scripts/test-tracker.ts",
     "test-mission-state": "tsx scripts/test-mission-state.ts",
-    "test-mission-badge": "tsx scripts/test-mission-badge.ts"
+    "test-mission-badge": "tsx scripts/test-mission-badge.ts",
+    "test-speech-check": "tsx scripts/test-speech-check.ts"
   },
   "private": true
 }

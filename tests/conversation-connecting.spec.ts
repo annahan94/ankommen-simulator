@@ -181,7 +181,7 @@ test.describe('conversation — cafe-order-coffee', () => {
     await expect(page.getByText('■ Stop')).toBeVisible({ timeout: 3000 });
 
     // Brief recording, then tap to send
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(600); // a real line of speech, not a 0.2 s blip (speech check)
     await page.getByText('■ Stop').click();
 
     // Learner bubble appears
@@ -262,7 +262,7 @@ test.describe('conversation — cafe-order-coffee', () => {
 
     await page.getByText('Speak').click();
     await expect(page.getByText('■ Stop')).toBeVisible({ timeout: 3000 });
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(600); // a real line of speech, not a 0.2 s blip (speech check)
     await page.getByText('■ Stop').click();
 
     await expect(page.getByText(NPC_TURN_2)).toBeVisible({ timeout: 8000 });

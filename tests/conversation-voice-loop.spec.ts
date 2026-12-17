@@ -25,6 +25,8 @@ type Fake = {
   pieces: number; // audio pieces per reply, 400 ms apart
   pieceSeconds: number;
   replies: string[];
+  silentMic: boolean; // the microphone records nothing
+  noTranscript: boolean; // Gemini replies but never sends the learner's words
   say(text: string, pieces: number): void;
 };
 declare global { interface Window { fake: Fake } }
@@ -33,18 +35,27 @@ function installFakes() {
   const fake: Fake = (window.fake = {
     log: [], tracks: [], contexts: [], micDelay: 0, replyDelay: 400, pieces: 1, pieceSeconds: 0.3,
     replies: ['Welche Größe darf es sein?', 'Welche Milch möchtest du?', 'Warm oder kalt?'],
+    silentMic: false, noTranscript: false,
     say: () => {},
   });
   const RealContext = window.AudioContext;
   window.AudioContext = class extends RealContext {
     constructor(o?: AudioContextOptions) { super(o); fake.contexts.push(this); }
   };
-  const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  navigator.mediaDevices.getUserMedia = async c => {
+  // A steady tone stands in for a voice (Chrome's own fake microphone only beeps twice a
+  // second, which the app's speech check rightly treats as too short).
+  navigator.mediaDevices.getUserMedia = async () => {
     await new Promise(r => setTimeout(r, fake.micDelay));
-    const stream = await open(c);
-    fake.tracks.push(...stream.getTracks());
-    return stream;
+    const ctx = new RealContext();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 220;
+    const gain = ctx.createGain();
+    gain.gain.value = fake.silentMic ? 0 : 0.3;
+    const dest = ctx.createMediaStreamDestination();
+    osc.connect(gain).connect(dest);
+    osc.start();
+    fake.tracks.push(...dest.stream.getTracks());
+    return dest.stream;
   };
   const RealSocket = window.WebSocket;
   class FakeLive {
@@ -86,7 +97,7 @@ function installFakes() {
         fake.log.push('AUDIO');
         setTimeout(() => {
           this.answering = false;
-          this.emit({ serverContent: { inputTranscription: { text: 'Mittel, bitte.' } } });
+          if (!fake.noTranscript) this.emit({ serverContent: { inputTranscription: { text: 'Mittel, bitte.' } } });
           this.say(fake.replies.shift() ?? 'Gerne.', fake.pieces);
         }, fake.replyDelay);
       }
@@ -277,4 +288,21 @@ test('leaving while the microphone is starting switches it off', async ({ page }
   await speakBtn(page).click();
   await page.getByText('✕').click();
   await expect.poll(() => tracks(page)).toEqual(['ended']);
+});
+
+test('no transcript back: Speak returns and the learner sees "Inaudible"', async ({ page }) => {
+  await start(page);
+  await set(page, { noTranscript: true });
+  await record(page);
+  await expect(page.getByTestId('speech-notice')).toContainText('Inaudible', { timeout: 5000 });
+  await expect(speakBtn(page)).toBeVisible();
+});
+
+test('a silent recording is not sent, and the learner sees "No audio recorded"', async ({ page }) => {
+  await start(page);
+  await set(page, { silentMic: true });
+  await record(page);
+  await expect(page.getByTestId('speech-notice')).toContainText('No audio recorded', { timeout: 5000 });
+  await expect(speakBtn(page)).toBeVisible();
+  expect(await count(page, 'AUDIO')).toBe(0);
 });
