@@ -11,6 +11,7 @@ export default function WelcomeScreen() {
 
   return (
     <View style={s.container}>
+      <View style={s.appBar} />
       <ScrollView style={s.scroll} contentContainerStyle={s.body}>
         <Text style={s.appName}>{APP_NAME}</Text>
         <Text style={s.subtext}>
@@ -56,7 +57,8 @@ export default function WelcomeScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   scroll: { flex: 1 },
-  body: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 16 },
+  appBar: { height: 64 },
+  body: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 16 },
   appName: { fontSize: 26, fontWeight: '700', marginBottom: 8 },
   subtext: { fontSize: 15, color: '#555', lineHeight: 22, marginBottom: 32 },
   sectionLabel: { fontSize: 13, fontWeight: '600', color: '#888', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
