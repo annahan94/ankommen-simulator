@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, Check, Languages, Lightbulb, Mic, Pencil, RotateCcw, Square, X } from 'lucide-react-native';
+import { AlertTriangle, Check, Languages, Lightbulb, Mic, Pause, Pencil, RotateCcw, Square, Volume2, X } from 'lucide-react-native';
 import { Button, Text } from 'tamagui';
 import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString, getPluralLookup } from '../../src/data/load';
 import { setDebriefStore } from '../../src/state/debriefData';
@@ -901,7 +901,7 @@ export default function ConversationScreen() {
                       style={s.speakerBtn}
                       testID={`npc-replay-${b.id}`}
                     >
-                      <Text style={s.speakerIcon}>{isThisPlaying ? '⏸' : '▶'}</Text>
+                      {isThisPlaying ? <Pause size={16} color="#555" /> : <Volume2 size={16} color="#555" />}
                     </TouchableOpacity>
                     {!isPending && (
                       translationFetching
@@ -1144,7 +1144,6 @@ const s = StyleSheet.create({
   bubbleText: { fontSize: 15 },
   learnerBubbleText: { color: '#fff' },
   speakerBtn: { paddingBottom: 2 },
-  speakerIcon: { fontSize: 16, color: '#555' },
   footer: {
     paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ccc',
