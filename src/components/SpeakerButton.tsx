@@ -12,9 +12,10 @@ type State = 'idle' | 'loading' | 'playing' | 'failed';
 type Props = {
   text: string;
   voice?: string;
+  onError?: (msg: string) => void;
 };
 
-export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE }: Props) {
+export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE, onError }: Props) {
   const [state, setState] = useState<State>('idle');
   const stopRef = useRef<(() => void) | null>(null);
 
@@ -36,6 +37,7 @@ export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE }: Props
     const clip = await fetchTts(text, voice);
     if (!clip) {
       setState('failed');
+      onError?.('Connection lost, try again later');
       return;
     }
 

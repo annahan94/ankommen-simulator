@@ -10,6 +10,7 @@ import missionsData from '../../src/data/missions.json';
 import { addVocabPlurals, getLocations } from '../../src/data/load';
 import { defaultSettings, getText } from '../../src/state/settings';
 import SpeakerButton, { DEFAULT_TTS_VOICE } from '../../src/components/SpeakerButton';
+import SpeechNotice from '../../src/components/SpeechNotice';
 
 function pickNextMission(currentMissionId: string, locationId: string): string {
   const siblings = (missionsData as Array<{ id: string; locationId: string }>)
@@ -67,6 +68,13 @@ function WordsSheet({
   const translateY = useRef(new Animated.Value(WORDS_SHEET_HEIGHT)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const sheetOpacity = useRef(new Animated.Value(0)).current;
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const ttsErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function handleTtsError(msg: string) {
+    setTtsError(msg);
+    if (ttsErrorTimer.current) clearTimeout(ttsErrorTimer.current);
+    ttsErrorTimer.current = setTimeout(() => setTtsError(null), 3000);
+  }
 
   useEffect(() => {
     Animated.parallel([
@@ -99,10 +107,11 @@ function WordsSheet({
                 <Text style={ws.de}>{w.learning}</Text>
                 <Text style={ws.en}>{w.translation}</Text>
               </View>
-              <SpeakerButton text={w.learning} voice={DEFAULT_TTS_VOICE} />
+              <SpeakerButton text={w.learning} voice={DEFAULT_TTS_VOICE} onError={handleTtsError} />
             </View>
           ))}
         </ScrollView>
+        {ttsError && <SpeechNotice message={ttsError} />}
       </Animated.View>
     </>
   );
@@ -141,7 +150,14 @@ export default function DebriefScreen() {
   const [wordsSheetOpen, setWordsSheetOpen] = useState(false);
   const [wordsSheetMounted, setWordsSheetMounted] = useState(false);
   const [rating, setRating] = useState<'up' | 'down' | null>(null);
+  const [ttsError, setTtsError] = useState<string | null>(null);
   const calledRef = useRef(false);
+  const ttsErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function handleTtsError(msg: string) {
+    setTtsError(msg);
+    if (ttsErrorTimer.current) clearTimeout(ttsErrorTimer.current);
+    ttsErrorTimer.current = setTimeout(() => setTtsError(null), 3000);
+  }
 
   function call(s: DebriefStore) {
     fetchDebrief(s.params)
@@ -271,7 +287,7 @@ export default function DebriefScreen() {
                   <View style={s.feedbackRow}>
                     <Text style={s.feedbackLabel}>You said</Text>
                     <Text style={s.feedbackQuote}>"{item.youSaid}"</Text>
-                    <SpeakerButton text={item.youSaid} voice={DEFAULT_TTS_VOICE} />
+                    <SpeakerButton text={item.youSaid} voice={DEFAULT_TTS_VOICE} onError={handleTtsError} />
                   </View>
                   <Text style={s.feedbackWhy}>{cleanText(item.why)}</Text>
                 </AccordionPanel>
@@ -288,12 +304,12 @@ export default function DebriefScreen() {
                 <View style={s.feedbackRow}>
                   <Text style={s.feedbackLabel}>You said</Text>
                   <Text style={s.feedbackQuote}>"{item.tip.youSaid}"</Text>
-                  <SpeakerButton text={item.tip.youSaid} voice={DEFAULT_TTS_VOICE} />
+                  <SpeakerButton text={item.tip.youSaid} voice={DEFAULT_TTS_VOICE} onError={handleTtsError} />
                 </View>
                 <View style={s.feedbackRow}>
                   <Text style={s.feedbackLabel}>Suggestion</Text>
                   <Text style={s.feedbackQuote}>"{item.tip.suggestion}"</Text>
-                  <SpeakerButton text={item.tip.suggestion} voice={DEFAULT_TTS_VOICE} />
+                  <SpeakerButton text={item.tip.suggestion} voice={DEFAULT_TTS_VOICE} onError={handleTtsError} />
                 </View>
                 <Text style={s.feedbackWhy}>{cleanText(item.tip.why)}</Text>
               </AccordionPanel>
@@ -330,6 +346,8 @@ export default function DebriefScreen() {
             <Text style={s.ratingConfirm}>Thank you. Your feedback helps improve {APP_NAME}.</Text>
           )}
         </View>
+
+        {ttsError && <SpeechNotice message={ttsError} />}
 
         {/* Practise more — picks a random sibling mission; falls back to current if only one in location */}
         <View style={s.footer}>
