@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Text } from 'tamagui';
 import { getMissions, getLocations, getKeyPhrasesForTasks, getVocabString, getPluralLookup } from '../../src/data/load';
@@ -91,6 +91,10 @@ export default function ConversationScreen() {
   // Hint (3.4)
   const [hintLoading, setHintLoading] = useState(false);
   const [hintText, setHintText] = useState<string | null>(null);
+
+  // Edit a misheard line (4.3)
+  const [editingBubbleId, setEditingBubbleId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
 
   // Bubble translation (3.5)
   const [translationCache, setTranslationCache] = useState<Record<string, string>>({});
@@ -847,11 +851,57 @@ export default function ConversationScreen() {
                 </View>
               );
             }
+            const isPendingLearner = b.id === 'learner-pending';
+            const isEditing = editingBubbleId === b.id;
+
+            function saveEdit() {
+              if (!editingBubbleId) return;
+              const newText = editText.trim();
+              if (!newText) { setEditingBubbleId(null); return; }
+              const oldText = b.text;
+              if (newText !== oldText) {
+                const oldLine = `L: ${oldText}\n`;
+                const newLine = `L: ${newText}\n`;
+                transcriptRef.current = transcriptRef.current.replace(oldLine, newLine);
+                setBubbles(prev => prev.map(x => x.id === editingBubbleId ? { ...x, text: newText } : x));
+              }
+              setEditingBubbleId(null);
+            }
+
             return (
               <View key={b.id} style={s.learnerBubbleRow}>
-                <View style={s.learnerBubble}>
-                  <Text style={[s.bubbleText, s.learnerBubbleText]}>{b.text}</Text>
-                </View>
+                {isEditing ? (
+                  <View style={s.editBubble}>
+                    <TextInput
+                      style={s.editInput}
+                      value={editText}
+                      onChangeText={setEditText}
+                      autoFocus
+                      multiline
+                    />
+                    <View style={s.editActions}>
+                      <TouchableOpacity onPress={saveEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <Text style={s.editSave}>✓</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setEditingBubbleId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <Text style={s.editCancel}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={s.learnerBubble}>
+                    <Text style={[s.bubbleText, s.learnerBubbleText]}>{b.text}</Text>
+                  </View>
+                )}
+                {!isPendingLearner && !isEditing && speakPhase === 'idle' && (
+                  <TouchableOpacity
+                    onPress={() => { setEditingBubbleId(b.id); setEditText(b.text); }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={s.editPencil}
+                  >
+                    <Text style={s.editPencilIcon}>✏</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             );
           })}
@@ -980,11 +1030,22 @@ const s = StyleSheet.create({
   hintBadgeActive: { backgroundColor: '#1A1A1A' },
   hintBadgeIcon: { fontSize: 16 },
   hintLabel: { fontSize: 10, color: '#555', marginTop: 3 },
-  learnerBubbleRow: { alignSelf: 'flex-end', maxWidth: '85%' },
+  learnerBubbleRow: { alignSelf: 'flex-end', maxWidth: '85%', alignItems: 'flex-end' },
   learnerBubble: {
     backgroundColor: '#1A1A1A', borderRadius: 16,
     paddingHorizontal: 14, paddingVertical: 10,
   },
+  editBubble: {
+    backgroundColor: '#1A1A1A', borderRadius: 16,
+    paddingHorizontal: 14, paddingVertical: 10,
+    minWidth: 120,
+  },
+  editInput: { color: '#fff', fontSize: 15, padding: 0, minWidth: 120 },
+  editActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 8 },
+  editSave: { fontSize: 18, color: '#fff', fontWeight: '600' },
+  editCancel: { fontSize: 16, color: '#aaa' },
+  editPencil: { marginTop: 4 },
+  editPencilIcon: { fontSize: 13, color: '#bbb' },
   bubbleText: { fontSize: 15 },
   learnerBubbleText: { color: '#fff' },
   speakerBtn: { paddingBottom: 2 },

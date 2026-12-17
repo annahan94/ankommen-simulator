@@ -72,6 +72,8 @@ export default function MissionBriefScreen() {
         </View>
         <View style={s.buttonRow}>
           <Button
+            backgroundColor="#1A1A1A"
+            color="#fff"
             onPress={() => {
               // Warning 10: unlock AudioContext in this synchronous user-gesture handler.
               sharedPlayer.unlock();
