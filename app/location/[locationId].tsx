@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, ChevronRight } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { getLocations, getMissions } from '@/src/data/load';
 import { defaultSettings, getText } from '@/src/state/settings';
@@ -61,7 +61,7 @@ export default function LocationScreen() {
               <Text style={s.missionTitle} numberOfLines={2}>
                 {getText(mission.title, defaultSettings, 'translation') || mission.id}
               </Text>
-              <Text style={s.chevron}>›</Text>
+              <ChevronRight size={18} color="#bbb" />
             </TouchableOpacity>
           ))}
         </View>
@@ -97,5 +97,4 @@ const s = StyleSheet.create({
   },
   missionEmoji: { fontSize: 20, width: 28, textAlign: 'center' },
   missionTitle: { flex: 1, fontSize: 15, color: '#333' },
-  chevron: { fontSize: 22, color: '#bbb' },
 });
