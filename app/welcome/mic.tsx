@@ -14,6 +14,7 @@ export default function WelcomeMicScreen() {
     <MicPermissionScreen
       onGranted={handleGranted}
       onDecline={() => router.replace('/(tabs)')}
+      onBack={() => router.back()}
     />
   );
 }

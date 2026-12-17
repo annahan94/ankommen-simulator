@@ -232,7 +232,7 @@ test.describe('conversation — cafe-order-coffee', () => {
     await page.waitForSelector('text=Order coffee', { timeout: 15000 });
     await page.getByText('Start conversation').click();
 
-    await expect(page.getByText('Before we talk.')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText('Before we talk')).toBeVisible({ timeout: 8000 });
     await page.getByText('Not now').click();
 
     await expect(page.getByText('Order coffee')).toBeVisible({ timeout: 8000 });

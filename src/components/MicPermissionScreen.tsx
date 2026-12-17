@@ -1,14 +1,15 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Text } from 'tamagui';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Button } from 'tamagui';
 import { APP_NAME } from '../../constants/app';
 import { sharedPlayer } from '../audio/sharedPlayer.web';
 
 type Props = {
   onGranted: () => void;
   onDecline: () => void;
+  onBack?: () => void;
 };
 
-export default function MicPermissionScreen({ onGranted, onDecline }: Props) {
+export default function MicPermissionScreen({ onGranted, onDecline, onBack }: Props) {
   async function handleAgree() {
     // Warning 10: unlock AudioContext in this user-gesture handler so NPC audio can autoplay.
     sharedPlayer.unlock();
@@ -24,8 +25,17 @@ export default function MicPermissionScreen({ onGranted, onDecline }: Props) {
 
   return (
     <View style={s.container}>
+      {onBack && (
+        <View style={s.appBar}>
+          <TouchableOpacity onPress={onBack}>
+            <Text style={s.backArrow}>←</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <View style={s.body}>
-        <Text style={s.title}>Before we talk.</Text>
+        <Text style={s.micIcon}>🎙️</Text>
+        <Text style={s.title}>Before we talk</Text>
 
         <Text style={s.para}>
           {`With your permission, ${APP_NAME} sends audio to AI services to power real-time conversations in your learning language. Provider data retention rules apply.`}
@@ -40,7 +50,7 @@ export default function MicPermissionScreen({ onGranted, onDecline }: Props) {
 
       <View style={s.footer}>
         <View style={s.buttonRow}>
-          <Button onPress={handleAgree}>Agree and start</Button>
+          <Button backgroundColor="#1A1A1A" color="#fff" onPress={handleAgree}>Agree and start</Button>
         </View>
         <TouchableOpacity onPress={onDecline} style={s.declineRow}>
           <Text style={s.declineText}>Not now</Text>
@@ -52,7 +62,10 @@ export default function MicPermissionScreen({ onGranted, onDecline }: Props) {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  body: { flex: 1, paddingHorizontal: 24, paddingTop: 48, gap: 0 },
+  appBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 64, backgroundColor: '#fff', zIndex: 1 },
+  backArrow: { fontSize: 22, color: '#1A1A1A' },
+  body: { flex: 1, paddingHorizontal: 24, paddingTop: 32 },
+  micIcon: { fontSize: 36, marginBottom: 16 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 24 },
   para: { fontSize: 15, lineHeight: 22, color: '#333', marginBottom: 16 },
   small: { fontSize: 12, color: '#888', marginTop: 8 },
