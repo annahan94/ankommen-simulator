@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from 'tamagui';
 import { fetchTts } from '../gemini/client';
@@ -17,6 +17,12 @@ type Props = {
 export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE }: Props) {
   const [state, setState] = useState<State>('idle');
   const stopRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (state !== 'failed') return;
+    const id = setTimeout(() => setState('idle'), 3000);
+    return () => clearTimeout(id);
+  }, [state]);
 
   async function handlePress() {
     if (state === 'loading') return;
@@ -41,7 +47,11 @@ export default function SpeakerButton({ text, voice = DEFAULT_TTS_VOICE }: Props
   }
 
   if (state === 'failed') {
-    return <Text style={s.disabled}>🔇</Text>;
+    return (
+      <TouchableOpacity onPress={handlePress} style={s.btn} accessibilityLabel="Retry pronunciation">
+        <Text style={s.disabled}>🔇</Text>
+      </TouchableOpacity>
+    );
   }
 
   if (state === 'loading') {
