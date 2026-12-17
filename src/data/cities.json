@@ -15,7 +15,7 @@
     "country": "Germany",
     "learningLanguage": "de",
     "neighbourhoodTerm": null,
-    "version": "V3"
+    "version": "V4"
   },
   {
     "id": "munich",
@@ -24,7 +24,7 @@
     "country": "Germany",
     "learningLanguage": "de",
     "neighbourhoodTerm": null,
-    "version": "V3"
+    "version": "V4"
   },
   {
     "id": "rest-of-germany",
@@ -33,6 +33,6 @@
     "country": "Germany",
     "learningLanguage": "de",
     "neighbourhoodTerm": null,
-    "version": "V3"
+    "version": "V4"
   }
 ]
