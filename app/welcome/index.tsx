@@ -1,5 +1,5 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Text } from 'tamagui';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from 'tamagui';
 import { router } from 'expo-router';
 import { APP_NAME } from '../../constants/app';
 
@@ -23,7 +23,7 @@ const CITIES: CityOption[] = [
 export default function WelcomeScreen() {
   return (
     <View style={s.container}>
-      <View style={s.body}>
+      <ScrollView style={s.scroll} contentContainerStyle={s.body}>
         <Text style={s.appName}>{APP_NAME}</Text>
         <Text style={s.subtext}>
           Practise everyday conversations with AI locals in your neighbourhood.
@@ -68,7 +68,7 @@ export default function WelcomeScreen() {
             </View>
           ))}
         </View>
-      </View>
+      </ScrollView>
 
       <View style={s.footer}>
         <Button backgroundColor="#1A1A1A" color="#fff" onPress={() => router.push('/welcome/name')}>
@@ -81,7 +81,8 @@ export default function WelcomeScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  body: { flex: 1, paddingHorizontal: 24, paddingTop: 48 },
+  scroll: { flex: 1 },
+  body: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 16 },
   appName: { fontSize: 26, fontWeight: '700', marginBottom: 8 },
   subtext: { fontSize: 15, color: '#555', lineHeight: 22, marginBottom: 32 },
   sectionLabel: { fontSize: 13, fontWeight: '600', color: '#888', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
