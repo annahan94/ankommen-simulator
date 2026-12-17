@@ -18,6 +18,7 @@ import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
 import { defaultSettings, languageName, speechLanguageCode, cityName } from '../../src/state/settings';
+import { uiText } from '../../src/state/uiText';
 
 const settings = defaultSettings;
 const LEARNING_LANGUAGE_NAME = languageName(settings.learningLanguage);
@@ -777,7 +778,7 @@ export default function ConversationScreen() {
           })}
           {hintText !== null && (
             <View style={s.hintBubbleWrap} testID="hint-bubble">
-              <Text style={s.hintSuggestionLabel}>💡 Suggestion</Text>
+              <Text style={s.hintSuggestionLabel}>💡 {uiText('hintLabel', settings)}</Text>
               <View style={s.hintBubble}>
                 <Text style={s.hintBubbleText}>{hintText}</Text>
               </View>
