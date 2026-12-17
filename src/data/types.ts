@@ -12,6 +12,7 @@ export type City = {
   country: string;
   learningLanguage: LanguageCode;
   neighbourhoodTerm: string;
+  version?: string;                  // "MVP" rows are selectable in welcome; later rows show "coming soon"
 };
 
 export type AppSettings = {

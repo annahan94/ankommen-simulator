@@ -4,10 +4,27 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { APP_NAME } from '../../constants/app';
 import SelectPicker from '../../src/components/SelectPicker';
+import { getCities } from '../../src/data/load';
+import { getText, welcomeDraft } from '../../src/state/settings';
+import type { CityId } from '../../src/data/types';
+
+// The catalogue has no symbol column, so each city's symbol lives here, matched by city_id.
+const CITY_SYMBOLS: Record<string, string> = {
+  berlin: '🐻',
+  hamburg: '⚓',
+  munich: '🍺',
+  'rest-of-germany': '🇩🇪',
+};
 
 export default function WelcomeScreen() {
-  const [learningLanguage, setLearningLanguage] = useState('de');
-  const [city, setCity] = useState('berlin');
+  const [learningLanguage, setLearningLanguage] = useState<string>(welcomeDraft.settings.learningLanguage);
+  const [city, setCity] = useState<string>(welcomeDraft.settings.cityId);
+  // City options come from the catalogue's Cities tab: MVP rows selectable, later rows "coming soon".
+  const cityOptions = getCities().map(c => {
+    const name = `${CITY_SYMBOLS[c.id] ?? ''}  ${getText(c.name, welcomeDraft.settings, 'translation')}`;
+    const later = c.version !== 'MVP';
+    return { value: c.id, label: later ? `${name} — coming soon` : name, disabled: later };
+  });
 
   return (
     <View style={s.container}>
@@ -36,17 +53,15 @@ export default function WelcomeScreen() {
           testID="city-select"
           value={city}
           onChange={setCity}
-          options={[
-            { value: 'berlin', label: '🐻  Berlin' },
-            { value: 'hamburg', label: '⚓  Hamburg — coming soon', disabled: true },
-            { value: 'munich', label: '🍺  Munich — coming soon', disabled: true },
-            { value: 'rest', label: '🇩🇪  Rest of Germany — coming soon', disabled: true },
-          ]}
+          options={cityOptions}
         />
       </ScrollView>
 
       <View style={s.footer}>
-        <Button backgroundColor="#1A1A1A" color="#fff" onPress={() => router.push('/welcome/name')}>
+        <Button backgroundColor="#1A1A1A" color="#fff" onPress={() => {
+          welcomeDraft.settings = { ...welcomeDraft.settings, learningLanguage: learningLanguage as 'de', cityId: city as CityId };
+          router.push('/welcome/name');
+        }}>
           Continue
         </Button>
       </View>

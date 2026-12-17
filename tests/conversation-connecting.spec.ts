@@ -123,6 +123,7 @@ async function setup(
   opts: { grantMic?: boolean; blockToken?: boolean },
 ): Promise<{ page: Page; context: BrowserContext }> {
   const context = await browser.newContext({
+    storageState: 'tests/storage-state.json',
     permissions: opts.grantMic ? ['microphone'] : [],
   });
   const page = await context.newPage();
@@ -178,11 +179,11 @@ test.describe('conversation — cafe-order-coffee', () => {
 
     // Tap Speak to start recording
     await page.getByText('Speak').click();
-    await expect(page.getByText('■ Stop')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('Stop', { exact: true })).toBeVisible({ timeout: 3000 });
 
     // Brief recording, then tap to send
     await page.waitForTimeout(600); // a real line of speech, not a 0.2 s blip (speech check)
-    await page.getByText('■ Stop').click();
+    await page.getByText('Stop', { exact: true }).click();
 
     // Learner bubble appears
     await expect(page.getByText(LEARNER_TURN)).toBeVisible({ timeout: 8000 });
@@ -241,7 +242,7 @@ test.describe('conversation — cafe-order-coffee', () => {
   });
 
   test('steering: first learner turn sends note with Offene Themen, note never in bubble', async ({ browser }) => {
-    const context = await browser.newContext({ permissions: ['microphone'] });
+    const context = await browser.newContext({ storageState: 'tests/storage-state.json', permissions: ['microphone'] });
     const page = await context.newPage();
 
     await page.addInitScript(injectMocks);
@@ -261,9 +262,9 @@ test.describe('conversation — cafe-order-coffee', () => {
     await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
 
     await page.getByText('Speak').click();
-    await expect(page.getByText('■ Stop')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('Stop', { exact: true })).toBeVisible({ timeout: 3000 });
     await page.waitForTimeout(600); // a real line of speech, not a 0.2 s blip (speech check)
-    await page.getByText('■ Stop').click();
+    await page.getByText('Stop', { exact: true }).click();
 
     await expect(page.getByText(NPC_TURN_2)).toBeVisible({ timeout: 8000 });
 
@@ -286,6 +287,31 @@ test.describe('conversation — cafe-order-coffee', () => {
     // Note text must never appear in any bubble
     await expect(page.locator('text=Offene Themen')).not.toBeVisible();
     await expect(page.locator('text=Regieanweisung')).not.toBeVisible();
+
+    await context.close();
+  });
+});
+
+test.describe('terms gate (app-level agreement, not the browser permission)', () => {
+  test('mic already allowed but terms never agreed → permission screen first', async ({ browser }) => {
+    // welcomeComplete set, termsAgreed missing, browser already allows the mic.
+    const context = await browser.newContext({
+      storageState: {
+        cookies: [],
+        origins: [{ origin: 'http://localhost:8081', localStorage: [{ name: 'welcomeComplete', value: 'true' }] }],
+      },
+      permissions: ['microphone'],
+    });
+    const page = await context.newPage();
+    await page.addInitScript(injectMocks);
+    await page.goto('/mission/cafe-order-coffee');
+    await page.waitForSelector('text=Order coffee', { timeout: 15000 });
+    await page.getByText('Start conversation').click();
+
+    await expect(page.getByText('Before we talk')).toBeVisible({ timeout: 8000 });
+    await page.getByText('Agree and start').click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('termsAgreed'))).toBe('true');
+    await expect(page.getByText('Before we talk')).toBeHidden({ timeout: 8000 });
 
     await context.close();
   });

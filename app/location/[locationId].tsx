@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ChevronRight } from 'lucide-react-native';
 import { Text } from 'tamagui';
 import { getLocations, getMissions } from '@/src/data/load';
-import { defaultSettings, getText } from '@/src/state/settings';
+import { getSettings, getText } from '@/src/state/settings';
 
 const locations = getLocations();
 const missions = getMissions();
@@ -21,9 +21,9 @@ export default function LocationScreen() {
     );
   }
 
-  const learningName = getText(loc.name, defaultSettings, 'learning');
+  const learningName = getText(loc.name, getSettings(), 'learning');
   const titleDe = loc.article ? `${loc.article} ${learningName}` : learningName;
-  const titleEn = getText(loc.name, defaultSettings, 'translation');
+  const titleEn = getText(loc.name, getSettings(), 'translation');
 
   return (
     <View style={s.flex}>
@@ -53,13 +53,13 @@ export default function LocationScreen() {
             <TouchableOpacity
               key={mission.id}
               testID="mission-list-item"
-              accessibilityLabel={getText(mission.title, defaultSettings, 'translation') || mission.id}
+              accessibilityLabel={getText(mission.title, getSettings(), 'translation') || mission.id}
               style={s.listItem}
               onPress={() => router.push(`/mission/${mission.id}`)}
             >
               <Text style={s.missionEmoji}>{mission.emoji}</Text>
               <Text style={s.missionTitle} numberOfLines={2}>
-                {getText(mission.title, defaultSettings, 'translation') || mission.id}
+                {getText(mission.title, getSettings(), 'translation') || mission.id}
               </Text>
               <ChevronRight size={18} color="#bbb" />
             </TouchableOpacity>

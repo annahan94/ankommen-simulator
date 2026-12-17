@@ -19,13 +19,9 @@ import { LiveSession } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
-import { defaultSettings, languageName, speechLanguageCode, cityName } from '../../src/state/settings';
+import { getSettings, isTermsAgreed, languageName, speechLanguageCode, cityName } from '../../src/state/settings';
 import { uiText } from '../../src/state/uiText';
 
-const settings = defaultSettings;
-const LEARNING_LANGUAGE_NAME = languageName(settings.learningLanguage);
-const TRANSLATION_LANGUAGE_NAME = languageName(settings.translationLanguage);
-const CITY_NAME = cityName(settings);
 
 type Phase = 'checking' | 'permission' | 'connecting' | 'failed' | 'active';
 type SpeakPhase = 'idle' | 'recording' | 'transcribing';
@@ -54,7 +50,7 @@ function AppBar({
 }) {
   return (
     <View style={s.appBar}>
-      <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+      <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Close">
         <X size={18} color="#1A1A1A" />
       </TouchableOpacity>
       <View style={s.appBarTitles}>
@@ -71,6 +67,11 @@ function AppBar({
 }
 
 export default function ConversationScreen() {
+  // Read when the screen opens, so choices saved by welcome in this visit are used.
+  const [settings] = useState(getSettings);
+  const LEARNING_LANGUAGE_NAME = languageName(settings.learningLanguage);
+  const TRANSLATION_LANGUAGE_NAME = languageName(settings.translationLanguage);
+  const CITY_NAME = cityName(settings);
   const { missionId } = useLocalSearchParams<{ missionId: string }>();
   const [phase, setPhase] = useState<Phase>('checking');
   const [npc, setNpc] = useState<Npc | null>(null);
@@ -235,6 +236,12 @@ export default function ConversationScreen() {
   useEffect(() => {
     if (phase !== 'checking') return;
     async function check() {
+      // Main gate: the learner must have agreed to the data terms in this app, whatever the
+      // browser already allows. The browser's mic permission is only the second check.
+      if (!isTermsAgreed()) {
+        setPhase('permission');
+        return;
+      }
       try {
         const result = await navigator.permissions.query({ name: 'microphone' as PermissionName });
         setPhase(result.state === 'granted' ? 'connecting' : 'permission');
@@ -362,6 +369,7 @@ export default function ConversationScreen() {
             },
             onTranscript(text) {
               if (cancelled && !handedOff) return;
+              if (pendingEditRef.current !== null) return; // reply to a misheard line, being replaced
               pendingNpcTextRef.current += text;
               setPendingNpcText(pendingNpcTextRef.current);
             },
@@ -448,7 +456,10 @@ export default function ConversationScreen() {
               }
               liveReplyRef.current = false;
               mutedRef.current = false;
-              const finalText = pendingNpcTextRef.current;
+              // A reply interrupted by an edit answered the misheard line: throw it away, so the
+              // NPC's answer to the edited line replaces it (one bubble per side).
+              const replyReplacedByEdit = interruptedRef.current && pendingEditRef.current !== null;
+              const finalText = replyReplacedByEdit ? '' : pendingNpcTextRef.current;
               const audioBytes = [...npcAudioBytesRef.current]; // snapshot for this bubble
               pendingNpcTextRef.current = '';
               npcAudioBytesRef.current = []; // reset accumulator for next turn
@@ -601,6 +612,7 @@ export default function ConversationScreen() {
     if (speakPhase === 'idle') {
       if (micRef.current) return; // microphone still starting: ignore extra taps
       setSpeechNotice(null);
+      setEditingBubbleId(null); // speaking again cancels an open edit
       // Block incoming audio only while a live reply is arriving. A replay has no turnComplete,
       // so treating it as an interrupt would hold every later recording forever.
       if (liveReplyRef.current) interruptedRef.current = true;
@@ -900,6 +912,7 @@ export default function ConversationScreen() {
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       style={s.speakerBtn}
                       testID={`npc-replay-${b.id}`}
+                      accessibilityLabel={isThisPlaying ? 'Pause' : 'Play'}
                     >
                       {isThisPlaying ? <Pause size={16} color="#555" /> : <Volume2 size={16} color="#555" />}
                     </TouchableOpacity>
@@ -938,10 +951,11 @@ export default function ConversationScreen() {
               if (newText !== oldText) {
                 const oldLine = `L: ${oldText}\n`;
                 const newLine = `L: ${newText}\n`;
-                transcriptRef.current = transcriptRef.current.replace(oldLine, newLine);
-                // Truncate transcript after the edited line so stale NPC lines don't become context.
-                const cutAt = transcriptRef.current.indexOf(newLine);
-                if (cutAt !== -1) transcriptRef.current = transcriptRef.current.slice(0, cutAt + newLine.length);
+                // Only the latest learner line can be edited, so find the last copy of it (the
+                // learner may have said the same thing earlier), drop everything after it, and
+                // put the edited line in its place.
+                const cutAt = transcriptRef.current.lastIndexOf(oldLine);
+                if (cutAt !== -1) transcriptRef.current = transcriptRef.current.slice(0, cutAt) + newLine;
                 // Remove all bubbles after the edited one — the NPC will reply fresh.
                 setBubbles(prev => {
                   const idx = prev.findIndex(x => x.id === editingBubbleId);
@@ -954,7 +968,10 @@ export default function ConversationScreen() {
                 runEditTurnCheck(transcriptRef.current);
                 if (liveReplyRef.current) {
                   // NPC still replying: stop its voice and send once its turn ends, as Speak does.
+                  // Its reply was to the misheard line, so it is thrown away when it ends.
                   interruptedRef.current = true;
+                  pendingNpcTextRef.current = '';
+                  setPendingNpcText('');
                   stopNpcAudio();
                   pendingEditRef.current = newText;
                   setSpeakPhase('transcribing');
@@ -978,10 +995,10 @@ export default function ConversationScreen() {
                       multiline
                     />
                     <View style={s.editActions}>
-                      <TouchableOpacity onPress={saveEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <TouchableOpacity onPress={saveEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Save edit">
                         <Check size={16} color="#fff" strokeWidth={3} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setEditingBubbleId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <TouchableOpacity onPress={() => setEditingBubbleId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Cancel edit">
                         <X size={16} color="#aaa" />
                       </TouchableOpacity>
                     </View>
@@ -995,6 +1012,7 @@ export default function ConversationScreen() {
                   <TouchableOpacity
                     onPress={() => { setEditingBubbleId(b.id); setEditText(b.text); }}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityLabel="Edit line"
                     style={s.editPencil}
                   >
                     <Pencil size={13} color="#555" />

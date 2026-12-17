@@ -144,7 +144,7 @@ const count = async (page: Page, entry: string) => (await log(page)).filter(x =>
 const set = (page: Page, v: Partial<Fake>) => page.evaluate(x => void Object.assign(window.fake, x), v);
 const tracks = (page: Page) => page.evaluate(() => window.fake.tracks.map(t => t.readyState));
 const speakBtn = (page: Page) => page.getByText('Speak').last();
-const sendBtn = (page: Page) => page.getByText('■ Stop');
+const sendBtn = (page: Page) => page.getByText('Stop', { exact: true });
 
 async function record(page: Page) {
   await speakBtn(page).click();
@@ -163,7 +163,7 @@ test('speaking during a replay does not block the conversation', async ({ page }
   await set(page, { pieceSeconds: 4 });
   await exchange(page);
   await page.getByTestId(/^npc-replay-/).last().click();
-  await expect(page.getByText('⏸')).toBeVisible();
+  await expect(page.getByLabel('Pause', { exact: true }).last()).toBeVisible();
   await exchange(page);
   await exchange(page);
   expect(await count(page, 'AUDIO')).toBe(3);
@@ -204,7 +204,7 @@ test('pausing a live reply holds, and the whole line can be replayed', async ({ 
   const played = await start(page);
   await set(page, { pieces: 5 });
   await record(page);
-  await page.getByText('⏸').click();
+  await page.getByLabel('Pause', { exact: true }).last().click();
   const paused = Date.now();
   await expect.poll(() => count(page, 'turnComplete')).toBe(2);
   expect(played.filter(t => t > paused + 200)).toHaveLength(0);
@@ -243,7 +243,7 @@ test('leaving mid-line stops the voice', async ({ page }) => {
   await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
   const live = await page.evaluate(() => window.fake.contexts.filter(c => c.state === 'running').length);
   expect(live).toBe(1);
-  await page.getByText('✕').click();
+  await page.getByLabel('Close', { exact: true }).click();
   const left = Date.now();
   await expect(page.getByText('Start conversation')).toBeVisible();
   await page.waitForTimeout(1200);
@@ -290,7 +290,7 @@ test('leaving while the microphone is starting switches it off', async ({ page }
   await start(page);
   await set(page, { micDelay: 600 });
   await speakBtn(page).click();
-  await page.getByText('✕').click();
+  await page.getByLabel('Close', { exact: true }).click();
   await expect.poll(() => tracks(page)).toEqual(['ended']);
 });
 
@@ -321,15 +321,67 @@ test('an edited line goes to the NPC, which answers it; the turn check reads the
   });
   await start(page);
   await exchange(page); // learner bubble "Mittel, bitte." and the reply "Welche Größe darf es sein?"
-  await page.getByText('✏').click();
+  await page.getByLabel('Edit line', { exact: true }).click();
   await page.locator('input, textarea').first().fill('Groß, bitte.');
-  await page.getByText('✓').last().click();
+  await page.getByLabel('Save edit', { exact: true }).click();
 
   await expect(page.getByText('Groß, bitte.')).toBeVisible();
   await expect.poll(async () => (await log(page)).filter(x => x === 'TURN Groß, bitte.').length).toBe(1);
   await expect(page.getByText('Welche Milch möchtest du?')).toBeVisible({ timeout: 5000 }); // the NPC's new answer
-  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible(); // its old reply stays
+  await expect(page.getByText('Welche Größe darf es sein?')).toHaveCount(0); // its old reply is replaced (Anna, 17 Dec 2026)
   await expect(speakBtn(page)).toBeVisible({ timeout: 5000 });
   await expect(page.getByTestId('speech-notice')).toHaveCount(0); // no "Inaudible" after a typed line
   expect(checks.some(t => t.includes('L: Groß, bitte.') && !t.includes('L: Mittel, bitte.'))).toBe(true);
+});
+
+test('editing a line said twice changes only the latest one', async ({ page }) => {
+  const checks: string[] = [];
+  page.on('request', r => {
+    if (r.url().includes('/api/gemini')) {
+      const b = r.postDataJSON();
+      if (b?.type === 'turn-check') checks.push(b.transcript);
+    }
+  });
+  await start(page);
+  await exchange(page); // "Mittel, bitte." → "Welche Größe darf es sein?"
+  await exchange(page); // "Mittel, bitte." again → "Welche Milch möchtest du?"
+  await page.getByLabel('Edit line', { exact: true }).click();
+  await page.locator('input, textarea').first().fill('Groß, bitte.');
+  await page.getByLabel('Save edit', { exact: true }).click();
+
+  await expect(page.getByText('Warm oder kalt?')).toBeVisible({ timeout: 5000 }); // answer to the edit
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible(); // earlier turns untouched
+  await expect(page.getByText('Mittel, bitte.')).toHaveCount(1);
+  await expect(page.getByText('Welche Milch möchtest du?')).toHaveCount(0);
+  expect(checks.some(t =>
+    t.includes('L: Mittel, bitte.\nN: Welche Größe darf es sein?\nL: Groß, bitte.') &&
+    t.split('L: Mittel, bitte.').length === 2,
+  )).toBe(true);
+});
+
+test('tapping Speak while editing cancels the edit', async ({ page }) => {
+  await start(page);
+  await exchange(page);
+  await page.getByLabel('Edit line', { exact: true }).click();
+  await expect(page.locator('input, textarea')).toHaveCount(1);
+  await speakBtn(page).click();
+  await expect(page.locator('input, textarea')).toHaveCount(0);
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await sendBtn(page).click();
+  await expect(page.getByText('Mittel, bitte.')).toHaveCount(2); // the new line landed; nothing was edited
+});
+
+test('an edit saved while the NPC is still replying replaces that reply', async ({ page }) => {
+  await start(page);
+  await set(page, { pieces: 6 });
+  await record(page); // reply "Welche Größe darf es sein?" arrives over ~2.4 s
+  await page.getByLabel('Edit line', { exact: true }).click();
+  await page.locator('input, textarea').first().fill('Groß, bitte.');
+  await page.getByLabel('Save edit', { exact: true }).click();
+
+  await expect.poll(async () => (await log(page)).filter(x => x === 'TURN Groß, bitte.').length, { timeout: 8000 }).toBe(1);
+  await expect(page.getByText('Welche Milch möchtest du?')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText('Welche Größe darf es sein?')).toHaveCount(0);
+  await expect(speakBtn(page)).toBeVisible({ timeout: 8000 });
 });

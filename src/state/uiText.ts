@@ -1,5 +1,5 @@
 import type { AppSettings, LanguageCode } from '../data/types';
-import { defaultSettings } from './settings';
+import { getSettings } from './settings';
 
 // Interface text in the translation language. MVP has English only; a new translation
 // language adds a block here. (Moving every label here is in STATE-tech-ideas.md.)
@@ -15,7 +15,7 @@ const UI_TEXT = {
 
 export type UiTextKey = keyof typeof UI_TEXT.en;
 
-export function uiText(key: UiTextKey, settings: AppSettings = defaultSettings): string {
+export function uiText(key: UiTextKey, settings: AppSettings = getSettings()): string {
   const table = (UI_TEXT as Partial<Record<LanguageCode, Record<UiTextKey, string>>>)[settings.translationLanguage];
   return table?.[key] ?? UI_TEXT.en[key];
 }

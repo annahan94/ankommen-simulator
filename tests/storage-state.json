@@ -4,7 +4,8 @@
     {
       "origin": "http://localhost:8081",
       "localStorage": [
-        { "name": "welcomeComplete", "value": "true" }
+        { "name": "welcomeComplete", "value": "true" },
+        { "name": "termsAgreed", "value": "true" }
       ]
     }
   ]

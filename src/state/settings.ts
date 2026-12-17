@@ -25,6 +25,42 @@ export const defaultSettings: AppSettings = {
   cityId: 'berlin',
 };
 
+// The learner's settings as saved by welcome, or the defaults if welcome hasn't saved any
+// (or is switched off). Read this, never defaultSettings, in screens and prompts.
+export function getSettings(): AppSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
+    if (!raw) return defaultSettings;
+    const saved = JSON.parse(raw) as Partial<AppSettings>;
+    return {
+      learningLanguage: saved.learningLanguage && LANGUAGE_NAMES[saved.learningLanguage] ? saved.learningLanguage : defaultSettings.learningLanguage,
+      translationLanguage: saved.translationLanguage && LANGUAGE_NAMES[saved.translationLanguage] ? saved.translationLanguage : defaultSettings.translationLanguage,
+      cityId: saved.cityId && getCities().some(c => c.id === saved.cityId) ? saved.cityId : defaultSettings.cityId,
+    };
+  } catch {
+    return defaultSettings;
+  }
+}
+
+// Welcome's choices, held in memory between its screens until welcome-03 saves them.
+// Never put these in the web address: the first name must stay on the device.
+export const welcomeDraft: { settings: AppSettings; profile: LearnerProfile } = {
+  settings: { ...defaultSettings },
+  profile: {},
+};
+
+// Whether the learner agreed to the data terms on the microphone screen (welcome-03 or its
+// reuse before a conversation). The app's own record: the browser's mic permission is separate.
+const STORAGE_KEY_TERMS = 'termsAgreed';
+
+export function isTermsAgreed(): boolean {
+  try { return !!localStorage.getItem(STORAGE_KEY_TERMS); } catch { return false; }
+}
+
+export function saveTermsAgreed(): void {
+  try { localStorage.setItem(STORAGE_KEY_TERMS, 'true'); } catch { /* storage unavailable; not fatal */ }
+}
+
 // Returns the text for the given language role ('learning' or 'translation').
 // Falls back to the other language if the requested one is missing.
 export function getText(

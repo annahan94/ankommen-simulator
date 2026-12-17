@@ -58,3 +58,40 @@ test.describe('welcome flow', () => {
     await expect(page.getByText('Not now')).toBeVisible();
   });
 });
+
+test.describe('welcome saving', () => {
+  test.use({ storageState: { cookies: [], origins: [] }, permissions: ['microphone'] });
+
+  test('first name never appears in the address; Not now finishes welcome without agreeing', async ({ page }) => {
+    const urls: string[] = [];
+    page.on('framenavigated', f => { if (f === page.mainFrame()) urls.push(f.url()); });
+
+    await page.goto('/welcome');
+    await page.waitForSelector('text=Continue', { timeout: 15000 });
+    await page.getByText('Continue').click();
+    await page.getByTestId('first-name-input').fill('Testname');
+    await page.getByText("Let's go").click();
+    await page.waitForSelector('text=Before we talk', { timeout: 10000 });
+    expect(page.url()).not.toContain('Testname');
+    expect(urls.join(' ')).not.toContain('Testname');
+
+    await page.getByText('Not now').click();
+    await expect(page).not.toHaveURL(/welcome/, { timeout: 10000 });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('welcomeComplete'))).toBe('true');
+    expect(await page.evaluate(() => localStorage.getItem('termsAgreed'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('learnerProfile'))).toContain('Testname');
+    expect(await page.evaluate(() => localStorage.getItem('appSettings'))).toContain('berlin');
+
+    // Reload: welcome does not come back.
+    await page.reload();
+    await page.waitForTimeout(2000);
+    expect(page.url()).not.toContain('/welcome');
+  });
+
+  test('city list comes from the Cities data: later cities say coming soon', async ({ page }) => {
+    await page.goto('/welcome');
+    await page.waitForSelector('text=Continue', { timeout: 15000 });
+    await page.getByTestId('city-select').click();
+    await expect(page.getByText(/Munich.*coming soon/)).toBeVisible({ timeout: 5000 });
+  });
+});

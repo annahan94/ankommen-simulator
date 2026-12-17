@@ -9,7 +9,7 @@ import { getDebriefStore, clearDebriefStore, type DebriefStore } from '../../src
 import { APP_NAME } from '../../constants/app';
 import missionsData from '../../src/data/missions.json';
 import { addVocabPlurals, getLocations } from '../../src/data/load';
-import { defaultSettings, getText } from '../../src/state/settings';
+import { getSettings, getText } from '../../src/state/settings';
 import SpeakerButton, { DEFAULT_TTS_VOICE } from '../../src/components/SpeakerButton';
 import SpeechNotice from '../../src/components/SpeechNotice';
 import BottomDrawer from '../../src/components/BottomDrawer';
@@ -167,7 +167,7 @@ export default function DebriefScreen() {
     const locationId = (missionsData as Array<{ id: string; locationId: string }>)
       .find(m => m.id === missionId)?.locationId;
     const location = getLocations().find(l => l.id === locationId);
-    const locationName = location ? getText(location.name, defaultSettings, 'translation') : '';
+    const locationName = location ? getText(location.name, getSettings(), 'translation') : '';
     return (
       <View style={[s.flex, s.center]} testID="debrief-loading">
         <Text style={s.loadingText}>{locationName ? `Leaving the ${locationName}…` : 'Leaving…'}</Text>

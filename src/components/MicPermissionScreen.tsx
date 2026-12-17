@@ -3,6 +3,7 @@ import { ArrowLeft, Mic } from 'lucide-react-native';
 import { Button } from 'tamagui';
 import { APP_NAME } from '../../constants/app';
 import { sharedPlayer } from '../audio/sharedPlayer.web';
+import { saveTermsAgreed } from '../state/settings';
 
 type Props = {
   onGranted: () => void;
@@ -14,8 +15,11 @@ export default function MicPermissionScreen({ onGranted, onDecline, onBack }: Pr
   async function handleAgree() {
     // Warning 10: unlock AudioContext in this user-gesture handler so NPC audio can autoplay.
     sharedPlayer.unlock();
+    saveTermsAgreed(); // the app's own record that the learner agreed to the data terms
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Asking for permission opens the mic; close it again. The permission stays.
+      stream.getTracks().forEach(t => t.stop());
       onGranted();
     } catch {
       // Mic blocked outright — out of scope in MVP; just call onGranted and let connecting

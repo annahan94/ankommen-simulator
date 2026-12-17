@@ -5,10 +5,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { APP_NAME } from '../../constants/app';
 import SelectPicker from '../../src/components/SelectPicker';
+import { welcomeDraft } from '../../src/state/settings';
 
 export default function ProfileScreen() {
-  const [translationLanguage, setTranslationLanguage] = useState('en');
-  const [firstName, setFirstName] = useState('');
+  const [translationLanguage, setTranslationLanguage] = useState<string>(welcomeDraft.settings.translationLanguage);
+  const [firstName, setFirstName] = useState(welcomeDraft.profile.firstName ?? '');
 
   return (
     <View style={s.container}>
@@ -53,7 +54,12 @@ export default function ProfileScreen() {
         <Button
           backgroundColor="#1A1A1A"
           color="#fff"
-          onPress={() => router.push({ pathname: '/welcome/mic', params: { firstName: firstName.trim() } })}
+          onPress={() => {
+            // Handed over in memory, never in the web address: the first name stays on the device.
+            welcomeDraft.settings = { ...welcomeDraft.settings, translationLanguage: translationLanguage as 'en' };
+            welcomeDraft.profile = { firstName: firstName.trim() || undefined };
+            router.push('/welcome/mic');
+          }}
         >
           {"Let's go"}
         </Button>

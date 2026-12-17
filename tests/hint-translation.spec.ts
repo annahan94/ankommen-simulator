@@ -126,10 +126,10 @@ test.describe('hint', () => {
     await expect(page.getByTestId('hint-bubble')).toBeVisible({ timeout: 5000 });
 
     // Simulate a learner turn: speak then send
-    await page.getByText('🎙  Speak').click();
-    await page.getByText('■ Stop').waitFor();
+    await page.getByText('Speak', { exact: true }).click();
+    await page.getByText('Stop', { exact: true }).waitFor();
     await page.waitForTimeout(350);
-    await page.getByText('■ Stop').click();
+    await page.getByText('Stop', { exact: true }).click();
 
     // Ghost bubble should clear after the learner finalises
     await expect(page.getByTestId('hint-bubble')).not.toBeVisible({ timeout: 5000 });
@@ -190,10 +190,10 @@ test.describe('hint timing', () => {
     await page.getByTestId('hint-btn').click();
 
     // The learner speaks before the hint comes back
-    await page.getByText('🎙  Speak').click();
-    await page.getByText('■ Stop').waitFor();
+    await page.getByText('Speak', { exact: true }).click();
+    await page.getByText('Stop', { exact: true }).waitFor();
     await page.waitForTimeout(350);
-    await page.getByText('■ Stop').click();
+    await page.getByText('Stop', { exact: true }).click();
     await expect(page.getByText('Mittel, bitte.')).toBeVisible({ timeout: 5000 });
 
     releaseHint();
