@@ -772,6 +772,7 @@ export default function ConversationScreen() {
             missionTitleDe: mission.title.de ?? '',
             missionTitleEn: mission.title.en ?? '',
           });
+          router.back();
           router.replace(`/debrief/${missionId}` as any);
         }}
       />

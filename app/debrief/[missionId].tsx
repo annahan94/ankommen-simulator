@@ -221,7 +221,7 @@ export default function DebriefScreen() {
       {/* App bar */}
       <View style={s.appBar}>
         <TouchableOpacity
-          onPress={() => router.navigate(`/location/${locationId}` as any)}
+          onPress={() => router.back()}
           style={s.appBarBtn}
           testID="debrief-close"
         >
@@ -236,7 +236,7 @@ export default function DebriefScreen() {
           </Text>
         </View>
         <TouchableOpacity
-          onPress={() => router.navigate(`/mission/${missionId}` as any)}
+          onPress={() => router.replace(`/mission/${missionId}` as any)}
           style={s.appBarBtn}
           testID="debrief-retry-nav"
         >
@@ -353,11 +353,7 @@ export default function DebriefScreen() {
         <View style={s.footer}>
           <TouchableOpacity
             style={s.practiseBtn}
-            onPress={() => {
-              const nextId = pickNextMission(missionId, locationId);
-              router.navigate(`/location/${locationId}` as any);
-              router.push(`/mission/${nextId}` as any);
-            }}
+            onPress={() => router.replace(`/mission/${pickNextMission(missionId, locationId)}` as any)}
             testID="debrief-practise-more"
           >
             <Text style={s.practiseBtnLabel}>Practise more</Text>

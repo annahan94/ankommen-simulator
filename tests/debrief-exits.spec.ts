@@ -42,11 +42,10 @@ async function loadDebrief(
 ): Promise<{ page: Page; context: BrowserContext }> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/location/cafe');
   await page.evaluate((data) => {
     sessionStorage.setItem('debrief-store', JSON.stringify(data.store));
   }, { store: { ...BASE_STORE, ...storeOverride } });
-
   await page.route('**/api/gemini**', route =>
     route.fulfill({
       status: 200,
@@ -54,7 +53,10 @@ async function loadDebrief(
       body: JSON.stringify({ status: 'ok', result }),
     }),
   );
-  await page.goto('/debrief/cafe-order-coffee');
+  // Navigate via the app router (not page.goto) so React Navigation's stack has
+  // [location, debrief], which makes router.back() in the ✕ button land on location.
+  await page.waitForFunction(() => !!(globalThis as any).__testRouter, { timeout: 5000 });
+  await page.evaluate(() => { (globalThis as any).__testRouter.push('/debrief/cafe-order-coffee'); });
   await expect(page.getByTestId('debrief-screen')).toBeVisible({ timeout: 8000 });
   return { page, context };
 }
