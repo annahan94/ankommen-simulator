@@ -30,17 +30,35 @@ function sanitiseObject(obj: unknown): unknown {
   return obj;
 }
 
-async function callFlash(apiKey: string, prompt: string, schema: object): Promise<{ ok: boolean; data?: unknown; status: number }> {
-  let res: Response;
-  try {
-    res = await fetch(GEMINI_URL, {
+// thinkingLevel 'low' makes short calls (hint, translation) faster. gemini-3.8-flash thinks at
+// 'medium' by default and does not support 'minimal' (Google docs, checked 17 Dec 2026).
+async function callFlash(
+  apiKey: string,
+  prompt: string,
+  schema: object,
+  thinkingLevel?: 'low',
+): Promise<{ ok: boolean; data?: unknown; status: number }> {
+  const send = (level?: 'low') =>
+    fetch(GEMINI_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+          ...(level ? { thinkingConfig: { thinkingLevel: level } } : {}),
+        },
       }),
     });
+  let res: Response;
+  try {
+    res = await send(thinkingLevel);
+    // If Google rejects the thinking setting, fall back to the default rather than failing.
+    if (thinkingLevel && res.status === 400) {
+      console.log('Gemini Flash rejected thinkingLevel; retrying with default thinking');
+      res = await send();
+    }
   } catch {
     return { ok: false, status: 502 };
   }
@@ -220,7 +238,7 @@ async function handleHint(apiKey: string, body: Record<string, string>, res: Ver
     res.status(500).json({ error: `unfilled placeholder: ${gap}` });
     return;
   }
-  const result = await callFlash(apiKey, prompt, HINT_SCHEMA);
+  const result = await callFlash(apiKey, prompt, HINT_SCHEMA, 'low');
   if (!result.ok) {
     res.status(200).json({ status: 'refused' });
     return;
@@ -253,7 +271,7 @@ async function handleTranslation(apiKey: string, body: Record<string, string>, r
     res.status(500).json({ error: `unfilled placeholder: ${gap}` });
     return;
   }
-  const result = await callFlash(apiKey, prompt, TRANSLATION_SCHEMA);
+  const result = await callFlash(apiKey, prompt, TRANSLATION_SCHEMA, 'low');
   if (!result.ok) {
     res.status(200).json({ status: 'refused' });
     return;
