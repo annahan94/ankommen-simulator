@@ -1,13 +1,15 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 import { View } from 'react-native';
 import { TamaguiProvider } from 'tamagui';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import config from '../tamagui.config';
+import { features } from '../features';
+import { isWelcomeComplete } from '../src/state/settings';
 
 export {
   ErrorBoundary,
@@ -43,10 +45,17 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (__DEV__) (globalThis as any).__testRouter = router;
+    if (features.welcome && !isWelcomeComplete()) {
+      router.replace('/welcome');
+    }
+    setReady(true);
   }, []);
+
+  if (!ready) return null;
 
   return (
     <TamaguiProvider config={config} defaultTheme={colorScheme === 'dark' ? 'dark' : 'light'}>

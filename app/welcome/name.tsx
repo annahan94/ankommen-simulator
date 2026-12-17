@@ -57,7 +57,11 @@ export default function ProfileScreen() {
       </View>
 
       <View style={s.footer}>
-        <Button backgroundColor="#1A1A1A" color="#fff" onPress={() => router.push('/welcome/mic')}>
+        <Button
+          backgroundColor="#1A1A1A"
+          color="#fff"
+          onPress={() => router.push({ pathname: '/welcome/mic', params: { firstName: firstName.trim() } })}
+        >
           {"Let's go"}
         </Button>
       </View>

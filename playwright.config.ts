@@ -5,6 +5,9 @@ export default defineConfig({
   timeout: 30000,
   use: {
     baseURL: 'http://localhost:8081',
+    // Seed localStorage with welcomeComplete so the welcome redirect doesn't
+    // intercept direct-URL navigation in every test.
+    storageState: 'tests/storage-state.json',
   },
   projects: [
     {

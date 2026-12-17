@@ -1,4 +1,4 @@
 export const features = {
-  onboarding: true,  // unused until tier 3
+  welcome: true,
   remindMe: false,
 } as const;

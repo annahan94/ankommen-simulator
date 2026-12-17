@@ -1,5 +1,23 @@
-import type { AppSettings, LanguageCode, LocalisedText } from '../data/types';
+import type { AppSettings, LanguageCode, LearnerProfile, LocalisedText } from '../data/types';
 import { getCities } from '../data/load';
+
+const STORAGE_KEY_COMPLETE = 'welcomeComplete';
+const STORAGE_KEY_SETTINGS = 'appSettings';
+const STORAGE_KEY_PROFILE  = 'learnerProfile';
+
+export function isWelcomeComplete(): boolean {
+  try { return !!localStorage.getItem(STORAGE_KEY_COMPLETE); } catch { return false; }
+}
+
+export function saveWelcome(settings: AppSettings, profile: LearnerProfile): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_COMPLETE, 'true');
+    localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+    if (profile.firstName) {
+      localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profile));
+    }
+  } catch { /* storage unavailable; not fatal */ }
+}
 
 export const defaultSettings: AppSettings = {
   learningLanguage: 'de',
