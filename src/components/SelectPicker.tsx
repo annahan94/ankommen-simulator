@@ -45,6 +45,9 @@ export default function SelectPicker({ value, onChange, options, testID }: Props
                   value={opt.value}
                   disabled={opt.disabled}
                   opacity={opt.disabled ? 0.35 : 1}
+                  // "Coming soon" options keep the list colour on hover and press (Tamagui 3's hover:/press: clauses replace v2's hoverStyle/pressStyle).
+                  // Passed only when disabled: even an undefined backgroundColor wipes the theme's hover colour on selectable options.
+                  {...(opt.disabled ? { backgroundColor: 'transparent hover:transparent press:transparent', cursor: 'not-allowed' } : {})}
                 >
                   <Select.ItemText>{opt.label}</Select.ItemText>
                 </Select.Item>

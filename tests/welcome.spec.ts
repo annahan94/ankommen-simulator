@@ -102,4 +102,19 @@ test.describe('welcome saving', () => {
     await expect(page.getByRole('option', { name: /🇵🇱 Polish.*coming soon/ })).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(/Spanish/)).toHaveCount(0);
   });
+  test('coming-soon options do not highlight on hover; selectable ones do', async ({ page }) => {
+    await page.goto('/welcome');
+    await page.getByTestId('city-select').click({ timeout: 15000 });
+    const hoverBg = async (name: RegExp) => {
+      const option = page.getByRole('option', { name });
+      await option.hover({ force: true });
+      await page.waitForTimeout(200);
+      return option.evaluate(e => ({ bg: getComputedStyle(e).backgroundColor, cursor: getComputedStyle(e).cursor }));
+    };
+    const munich = await hoverBg(/Munich/);
+    expect(munich.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(munich.cursor).toBe('not-allowed');
+    const berlin = await hoverBg(/Berlin/);
+    expect(berlin.bg).not.toBe('rgba(0, 0, 0, 0)');
+  });
 });
