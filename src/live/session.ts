@@ -104,11 +104,8 @@ export class LiveSession {
       const text = (sc.outputTranscription as { text?: string } | undefined)?.text;
       if (text) callbacks.onTranscript(text);
 
-      // Debug: log serverContent keys so we can verify inputTranscription is arriving
-      console.debug('[live] serverContent keys:', Object.keys(sc));
       const learnerText = (sc.inputTranscription as { text?: string } | undefined)?.text;
       if (learnerText) {
-        console.debug('[live] inputTranscription:', learnerText);
         callbacks.onLearnerTranscript?.(learnerText);
       }
 
