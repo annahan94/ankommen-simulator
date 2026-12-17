@@ -1,31 +1,50 @@
-import React from 'react';
+import { View } from 'react-native';
+import { Adapt, Select, Sheet } from 'tamagui';
 
 type Option = { value: string; label: string; disabled?: boolean };
-type Props = { value: string; onChange: (v: string) => void; options: Option[]; testID?: string };
-
-const style = {
-  width: '100%',
-  padding: '14px 16px',
-  border: '1px solid #eee',
-  borderRadius: '12px',
-  fontSize: '15px',
-  fontWeight: '500',
-  backgroundColor: '#fff',
-  color: '#1A1A1A',
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-  boxSizing: 'border-box' as const,
-  marginBottom: '24px',
-  appearance: 'auto' as any,
-  WebkitAppearance: 'auto' as any,
+type Props = {
+  value: string;
+  onChange: (v: string) => void;
+  options: Option[];
+  testID?: string;
 };
 
-const ce = React.createElement as any;
-
 export default function SelectPicker({ value, onChange, options, testID }: Props) {
-  return ce(
-    'select',
-    { 'data-testid': testID, value, onChange: (e: any) => onChange(e.target.value), style },
-    ...options.map(opt => ce('option', { key: opt.value, value: opt.value, disabled: opt.disabled }, opt.label))
+  return (
+    <View style={{ marginBottom: 24 }}>
+      <Select value={value} onValueChange={onChange}>
+        <Select.Trigger
+          testID={testID}
+          style={{ borderColor: '#eee', borderRadius: 12, paddingHorizontal: 16, height: 52, backgroundColor: 'white' }}
+        >
+          <Select.Value />
+        </Select.Trigger>
+
+        <Adapt when="sm" platform="touch">
+          <Sheet modal dismissOnSnapToBottom snapPointsMode="percent" snapPoints={[50]}>
+            <Sheet.Container>
+              <Sheet.ScrollView>
+                <Adapt.Contents />
+              </Sheet.ScrollView>
+            </Sheet.Container>
+            <Sheet.Overlay />
+          </Sheet>
+        </Adapt>
+
+        <Select.Content>
+          <Select.ScrollUpButton />
+          <Select.Viewport>
+            <Select.Group>
+              {options.map((opt) => (
+                <Select.Item key={opt.value} value={opt.value} disabled={opt.disabled}>
+                  <Select.ItemText>{opt.label}</Select.ItemText>
+                </Select.Item>
+              ))}
+            </Select.Group>
+          </Select.Viewport>
+          <Select.ScrollDownButton />
+        </Select.Content>
+      </Select>
+    </View>
   );
 }

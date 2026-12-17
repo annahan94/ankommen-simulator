@@ -8,14 +8,14 @@ test.describe('welcome flow', () => {
     await expect(page.getByText('Ankommen Simulator')).toBeVisible();
     await expect(page.getByText('Practise everyday conversations with AI locals in your neighbourhood.')).toBeVisible();
 
-    // Language and city dropdowns present with correct defaults
+    // Language and city dropdowns present with correct defaults shown
     const langSelect = page.getByTestId('learning-language-select');
     await expect(langSelect).toBeVisible();
-    await expect(langSelect).toHaveValue('de');
+    await expect(langSelect).toContainText('German');
 
     const citySelect = page.getByTestId('city-select');
     await expect(citySelect).toBeVisible();
-    await expect(citySelect).toHaveValue('berlin');
+    await expect(citySelect).toContainText('Berlin');
   });
 
   test('welcome-01: Continue navigates to welcome-02', async ({ page }) => {
@@ -35,7 +35,7 @@ test.describe('welcome flow', () => {
 
     const langSelect = page.getByTestId('translation-language-select');
     await expect(langSelect).toBeVisible();
-    await expect(langSelect).toHaveValue('en');
+    await expect(langSelect).toContainText('English');
 
     await expect(page.getByTestId('first-name-input')).toBeVisible();
   });
