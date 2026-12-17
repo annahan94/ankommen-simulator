@@ -728,6 +728,8 @@ export default function ConversationScreen() {
   }
 
   // phase === 'active'
+  const lastLearnerBubbleId = [...bubbles].reverse().find(b => b.speaker === 'learner')?.id ?? null;
+
   const allBubbles: Bubble[] = [
     ...bubbles,
     ...(learnerTranscript
@@ -893,7 +895,7 @@ export default function ConversationScreen() {
                     <Text style={[s.bubbleText, s.learnerBubbleText]}>{b.text}</Text>
                   </View>
                 )}
-                {!isPendingLearner && !isEditing && speakPhase === 'idle' && (
+                {!isPendingLearner && !isEditing && speakPhase === 'idle' && b.id === lastLearnerBubbleId && (
                   <TouchableOpacity
                     onPress={() => { setEditingBubbleId(b.id); setEditText(b.text); }}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
