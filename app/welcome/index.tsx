@@ -8,20 +8,12 @@ import { getCities } from '../../src/data/load';
 import { getText, welcomeDraft } from '../../src/state/settings';
 import type { CityId } from '../../src/data/types';
 
-// The catalogue has no symbol column, so each city's symbol lives here, matched by city_id.
-const CITY_SYMBOLS: Record<string, string> = {
-  berlin: '🐻',
-  hamburg: '⚓',
-  munich: '🍺',
-  'rest-of-germany': '🇩🇪',
-};
-
 export default function WelcomeScreen() {
   const [learningLanguage, setLearningLanguage] = useState<string>(welcomeDraft.settings.learningLanguage);
   const [city, setCity] = useState<string>(welcomeDraft.settings.cityId);
   // City options come from the catalogue's Cities tab: MVP rows selectable, later rows "coming soon".
   const cityOptions = getCities().map(c => {
-    const name = `${CITY_SYMBOLS[c.id] ?? ''}  ${getText(c.name, welcomeDraft.settings, 'translation')}`;
+    const name = `${c.symbol ?? ''}  ${getText(c.name, welcomeDraft.settings, 'translation')}`;
     const later = c.version !== 'MVP';
     return { value: c.id, label: later ? `${name} — coming soon` : name, disabled: later };
   });

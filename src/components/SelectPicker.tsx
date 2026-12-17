@@ -45,8 +45,6 @@ export default function SelectPicker({ value, onChange, options, testID }: Props
                   value={opt.value}
                   disabled={opt.disabled}
                   opacity={opt.disabled ? 0.35 : 1}
-                  hoverStyle={opt.disabled ? { backgroundColor: 'transparent' } : undefined}
-                  pressStyle={opt.disabled ? { backgroundColor: 'transparent' } : undefined}
                 >
                   <Select.ItemText>{opt.label}</Select.ItemText>
                 </Select.Item>

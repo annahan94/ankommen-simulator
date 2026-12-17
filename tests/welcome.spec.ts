@@ -92,6 +92,14 @@ test.describe('welcome saving', () => {
     await page.goto('/welcome');
     await page.waitForSelector('text=Continue', { timeout: 15000 });
     await page.getByTestId('city-select').click();
-    await expect(page.getByText(/Munich.*coming soon/)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/🍻  Munich.*coming soon/)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/⚓️  Hamburg.*coming soon/)).toBeVisible();
+  });
+  test('translation list offers Polish as coming soon, not Spanish', async ({ page }) => {
+    await page.goto('/welcome');
+    await page.getByText('Continue').click({ timeout: 15000 });
+    await page.getByTestId('translation-language-select').click({ timeout: 15000 });
+    await expect(page.getByRole('option', { name: /🇵🇱 Polish.*coming soon/ })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/Spanish/)).toHaveCount(0);
   });
 });

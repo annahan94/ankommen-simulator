@@ -33,7 +33,7 @@ export default function ProfileScreen() {
           options={[
             { value: 'en', label: '🇬🇧  English' },
             { value: 'tr', label: '🇹🇷  Turkish — coming soon', disabled: true },
-            { value: 'es', label: '🇪🇸  Spanish — coming soon', disabled: true },
+            { value: 'pl', label: '🇵🇱  Polish — coming soon', disabled: true },
             { value: 'ko', label: '🇰🇷  Korean — coming soon', disabled: true },
           ]}
         />

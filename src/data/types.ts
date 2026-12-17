@@ -9,6 +9,7 @@ export type LocalisedText = Partial<Record<LanguageCode, string>>;
 export type City = {
   id: CityId;
   name: LocalisedText;
+  symbol?: string;                   // shown in a circle next to the city name in welcome
   country: string;
   learningLanguage: LanguageCode;
   neighbourhoodTerm: string;
