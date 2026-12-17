@@ -81,9 +81,9 @@ test.describe('debrief screen — loading and errors', () => {
     );
 
     await page.goto('/debrief/cafe-order-coffee');
-    await expect(page.getByText('Leaving…')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Leaving the Café…')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('debrief-screen')).toBeVisible({ timeout: 8000 });
-    await expect(page.getByText('Leaving…')).not.toBeVisible();
+    await expect(page.getByText('Leaving the Café…')).not.toBeVisible();
     await context.close();
   });
 
@@ -101,7 +101,7 @@ test.describe('debrief screen — loading and errors', () => {
     });
 
     await page.goto('/debrief/cafe-order-coffee');
-    await expect(page.getByText('Leaving…')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Leaving the Café…')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('debrief-retry')).toBeVisible({ timeout: 8000 });
     await expect(page.getByText('Try again')).toBeVisible();
     await context.close();

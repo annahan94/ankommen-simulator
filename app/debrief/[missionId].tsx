@@ -7,7 +7,8 @@ import type { DebriefResult, DebriefTip } from '../../src/data/types';
 import { getDebriefStore, clearDebriefStore, type DebriefStore } from '../../src/state/debriefData';
 import { APP_NAME } from '../../constants/app';
 import missionsData from '../../src/data/missions.json';
-import { addVocabPlurals } from '../../src/data/load';
+import { addVocabPlurals, getLocations } from '../../src/data/load';
+import { defaultSettings, getText } from '../../src/state/settings';
 
 function pickNextMission(currentMissionId: string, locationId: string): string {
   const siblings = (missionsData as Array<{ id: string; locationId: string }>)
@@ -170,9 +171,13 @@ export default function DebriefScreen() {
   }
 
   if (phase === 'loading') {
+    const locationId = (missionsData as Array<{ id: string; locationId: string }>)
+      .find(m => m.id === missionId)?.locationId;
+    const location = getLocations().find(l => l.id === locationId);
+    const locationName = location ? getText(location.name, defaultSettings, 'translation') : '';
     return (
       <View style={[s.flex, s.center]} testID="debrief-loading">
-        <Text style={s.loadingText}>Leaving…</Text>
+        <Text style={s.loadingText}>{locationName ? `Leaving the ${locationName}…` : 'Leaving…'}</Text>
         <ActivityIndicator size="large" style={{ marginTop: 32 }} />
       </View>
     );
