@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text } from 'tamagui';
 import { getLocations, getMissions } from '@/src/data/load';
+import { defaultSettings, getText } from '@/src/state/settings';
 
 const locations = getLocations();
 const missions = getMissions();
@@ -19,8 +20,9 @@ export default function LocationScreen() {
     );
   }
 
-  const titleDe = loc.article ? `${loc.article} ${loc.name.de ?? ''}` : (loc.name.de ?? '');
-  const titleEn = loc.name.en ?? '';
+  const learningName = getText(loc.name, defaultSettings, 'learning');
+  const titleDe = loc.article ? `${loc.article} ${learningName}` : learningName;
+  const titleEn = getText(loc.name, defaultSettings, 'translation');
 
   return (
     <View style={s.flex}>
@@ -50,13 +52,13 @@ export default function LocationScreen() {
             <TouchableOpacity
               key={mission.id}
               testID="mission-list-item"
-              accessibilityLabel={mission.title.en ?? mission.id}
+              accessibilityLabel={getText(mission.title, defaultSettings, 'translation') || mission.id}
               style={s.listItem}
               onPress={() => router.push(`/mission/${mission.id}`)}
             >
               <Text style={s.missionEmoji}>{mission.emoji}</Text>
               <Text style={s.missionTitle} numberOfLines={2}>
-                {mission.title.en ?? mission.id}
+                {getText(mission.title, defaultSettings, 'translation') || mission.id}
               </Text>
               <Text style={s.chevron}>›</Text>
             </TouchableOpacity>

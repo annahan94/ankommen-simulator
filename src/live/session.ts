@@ -6,6 +6,7 @@ export interface LiveSessionConfig {
   systemInstruction: string;
   voiceName: string;
   customVocabulary?: string[];
+  languageCodes?: string[]; // speech-recognition codes for the learning language, e.g. ['de-DE']
 }
 
 export interface LiveSessionCallbacks {
@@ -58,7 +59,9 @@ export class LiveSession {
               },
             },
             inputAudioTranscription: {
-              languageCodes: ['de-DE'],
+              ...(config.languageCodes && config.languageCodes.length > 0
+                ? { languageCodes: config.languageCodes }
+                : {}),
               ...(config.customVocabulary && config.customVocabulary.length > 0
                 ? { customVocabulary: config.customVocabulary }
                 : {}),

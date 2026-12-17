@@ -17,6 +17,12 @@ import { LiveSession } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
+import { defaultSettings, languageName, speechLanguageCode, cityName } from '../../src/state/settings';
+
+const settings = defaultSettings;
+const LEARNING_LANGUAGE_NAME = languageName(settings.learningLanguage);
+const TRANSLATION_LANGUAGE_NAME = languageName(settings.translationLanguage);
+const CITY_NAME = cityName(settings);
 
 type Phase = 'checking' | 'permission' | 'connecting' | 'failed' | 'active';
 type SpeakPhase = 'idle' | 'recording' | 'transcribing';
@@ -225,6 +231,7 @@ export default function ConversationScreen() {
             systemInstruction: promptData.systemInstruction,
             voiceName: promptData.voiceName ?? 'Puck',
             customVocabulary,
+            languageCodes: [speechLanguageCode(settings.learningLanguage)],
           },
           {
             onSetupComplete() {
@@ -290,7 +297,7 @@ export default function ConversationScreen() {
                       .filter((s): s is string => s !== null)
                       .join('\n');
                     const result = await checkTurn({
-                      learningLanguageName: 'German',
+                      learningLanguageName: LEARNING_LANGUAGE_NAME,
                       npcRoleEn: npcRoleEnRef.current,
                       transcript: checkTranscript,
                       openTasks: openTasksStr,
@@ -355,7 +362,7 @@ export default function ConversationScreen() {
                   }).filter((s): s is string => s !== null).join('\n');
                   void (async () => {
                     const result = await checkTurn({
-                      learningLanguageName: 'German',
+                      learningLanguageName: LEARNING_LANGUAGE_NAME,
                       npcRoleEn: npcRoleEnRef.current,
                       transcript: checkTranscript,
                       openTasks: openTasksStr || 'none',
@@ -602,10 +609,10 @@ export default function ConversationScreen() {
     const openTasksStr = openTasks.map(t => `${t.id}: ${t.text.en ?? ''}`).join('\n');
     const addressForm = location.register === 'du' ? 'the informal "du"' : 'the formal "Sie"';
     const text = await fetchHint({
-      learningLanguageName: 'German',
+      learningLanguageName: LEARNING_LANGUAGE_NAME,
       npcRoleEn: npcRoleEnRef.current,
       locationEn: location.name.en ?? '',
-      city: 'Berlin',
+      city: CITY_NAME,
       addressForm,
       transcript: transcriptRef.current,
       openTasks: openTasksStr,
@@ -629,10 +636,10 @@ export default function ConversationScreen() {
     if (!mission || !location) return;
     setTranslationLoading(prev => new Set(prev).add(bubbleId));
     const text = await fetchTranslation({
-      translationLanguageName: 'British English',
+      translationLanguageName: TRANSLATION_LANGUAGE_NAME,
       npcRoleEn: npcRoleEnRef.current,
       locationEn: location.name.en ?? '',
-      city: 'Berlin',
+      city: CITY_NAME,
       npcLine,
       regionalisms: mission.regionalisms.join(', '),
     });
@@ -672,10 +679,10 @@ export default function ConversationScreen() {
           const addressForm = location.register === 'du' ? 'the informal "du"' : 'the formal "Sie"';
           setDebriefStore({
             params: {
-              learningLanguageName: 'German',
-              translationLanguageName: 'British English',
+              learningLanguageName: LEARNING_LANGUAGE_NAME,
+              translationLanguageName: TRANSLATION_LANGUAGE_NAME,
               locationEn: location.name.en ?? 'location',
-              city: 'Berlin',
+              city: CITY_NAME,
               npcRoleEn: npcRoleEnRef.current,
               addressForm,
               missionTitle: mission.title.en ?? '',
