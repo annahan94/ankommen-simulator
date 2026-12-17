@@ -36,7 +36,14 @@ export default function SelectPicker({ value, onChange, options, testID }: Props
           <Select.Viewport>
             <Select.Group>
               {options.map((opt) => (
-                <Select.Item key={opt.value} value={opt.value} disabled={opt.disabled}>
+                <Select.Item
+                  key={opt.value}
+                  value={opt.value}
+                  disabled={opt.disabled}
+                  opacity={opt.disabled ? 0.35 : 1}
+                  hoverStyle={opt.disabled ? { backgroundColor: 'transparent' } : undefined}
+                  pressStyle={opt.disabled ? { backgroundColor: 'transparent' } : undefined}
+                >
                   <Select.ItemText>{opt.label}</Select.ItemText>
                 </Select.Item>
               ))}
