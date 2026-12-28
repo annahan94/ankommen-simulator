@@ -49,7 +49,9 @@ function RootLayoutNav() {
 
   useEffect(() => {
     if (__DEV__) (globalThis as any).__testRouter = router;
-    if (features.welcome && !isWelcomeComplete()) {
+    // The privacy policy must open for anyone, before welcome too.
+    const onPrivacy = typeof window !== 'undefined' && window.location?.pathname.startsWith('/privacy');
+    if (features.welcome && !isWelcomeComplete() && !onPrivacy) {
       router.replace('/welcome');
     }
     setReady(true);
@@ -75,6 +77,7 @@ function RootLayoutNav() {
               <Stack.Screen name="welcome/index" options={{ headerShown: false }} />
               <Stack.Screen name="welcome/profile" options={{ headerShown: false }} />
               <Stack.Screen name="welcome/mic" options={{ headerShown: false }} />
+              <Stack.Screen name="privacy" options={{ headerShown: false }} />
             </Stack>
           </View>
         </View>
