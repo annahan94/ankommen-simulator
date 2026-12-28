@@ -11,15 +11,17 @@ This is the coding repo for the ankommen-simulator capstone app. Anna Han (desig
 
 | What | Where |
 |---|---|
-| What to build | `~/Claude/context-directory/projects/fired-up/capstone/REF-ankommen-simulator-spec.md` |
-| Build order and Verify steps | `~/Claude/context-directory/projects/fired-up/capstone/STATE-build-plan.md` |
+| What to build | `~/Claude/context-directory/projects/ankommen-simulator/STATE-roadmap.md` (section Cleanup) |
+| Build order and Verify steps | `~/Claude/context-directory/projects/ankommen-simulator/STATE-cleanup-build-plan.md` |
 | Mission content (cities, NPCs, turns, vocab) | [Mission catalogue Google Sheet](https://docs.google.com/spreadsheets/d/1yv884-Ay3TRFv9rUBVuWSaOwOGsQct3Dy-XXiKN4SWE) |
+| Background: original spec | `~/Claude/context-directory/projects/fired-up/capstone/REF-ankommen-simulator-spec.md` |
+| Background: MVP build plan | `~/Claude/context-directory/projects/fired-up/capstone/STATE-mvp-build-plan.md` |
 
 **Before starting any work in this repo, read the build plan's Handoff block.** It tells you what has been built, what is locked, and what to do next.
 
 ## Locked decisions
 
-(See the full list in STATE-build-plan.md § "Locked decisions". Never remake these.)
+(See the full list in STATE-mvp-build-plan.md § "Locked decisions". Never remake these.)
 
 - Learner taps Speak to start and taps again to send. Never hold-to-talk, never always-listening.
 - NPC names are data only; the UI shows the NPC's role with its gendered article.
@@ -30,7 +32,7 @@ This is the coding repo for the ankommen-simulator capstone app. Anna Han (desig
 
 ## Technical warnings
 
-(See the full list in STATE-build-plan.md § "Technical warnings". These cost time last round.)
+(See the full list in STATE-mvp-build-plan.md § "Technical warnings". These cost time last round.)
 
 - Audio formats: Gemini Live takes 16 kHz 16-bit mono PCM in; outputs 24 kHz 16-bit mono PCM.
 - Never put the Gemini key in the app. Never use the `EXPO_PUBLIC_` prefix for it.
