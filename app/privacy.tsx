@@ -6,12 +6,12 @@ import { features } from '../features';
 import { isWelcomeComplete } from '../src/state/settings';
 
 // DRAFT. Not legally reviewed. Do not merge to main until Anna has approved the text and
-// replaced every [PLACEHOLDER]. Check each statement against the code when data handling changes.
+// the date below is filled in. Check each statement against the code when data handling changes.
 const OPERATOR = {
-  name: '[YOUR FULL NAME]',
-  street: '[STREET AND HOUSE NUMBER]',
-  city: '[POSTCODE AND CITY], Germany',
-  email: '[CONTACT EMAIL]',
+  name: 'Anna Han',
+  street: 'Bergmannstr. 97',
+  city: '10961 Berlin, Germany',
+  email: 'annahan94@gmail.com',
 };
 const LAST_UPDATED = '[DATE OF APPROVAL]';
 
