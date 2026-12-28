@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { router } from 'expo-router';
 import { ArrowLeft, Mic } from 'lucide-react-native';
 import { Button } from 'tamagui';
 import { APP_NAME } from '../../constants/app';
@@ -43,11 +44,15 @@ export default function MicPermissionScreen({ onGranted, onDecline, onBack }: Pr
         <Text style={s.title}>Before we talk</Text>
 
         <Text style={s.para}>
-          {`With your permission, ${APP_NAME} sends audio to AI services to power real-time conversations in your learning language. Provider data retention rules apply.`}
+          {`With your permission, ${APP_NAME} sends what you say to Google’s AI, Gemini, so you can talk with people in your learning language. Google keeps it for a limited time to check for misuse.`}
         </Text>
 
         <Text style={s.para}>
-          {`Your learning record is stored on this device. ${APP_NAME} does not save raw audio. You can browse your saved words and conversations at any time without agreeing.`}
+          {`The app never saves your voice. Your settings stay in this browser, and your progress isn’t saved.`}
+        </Text>
+
+        <Text style={[s.para, s.link]} accessibilityRole="link" onPress={() => router.push('/privacy')}>
+          Read the privacy policy
         </Text>
 
         <Text style={s.small}>By continuing, you confirm you're 18 or older.</Text>
@@ -72,6 +77,7 @@ const s = StyleSheet.create({
   micIcon: { marginBottom: 16 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 24 },
   para: { fontSize: 15, lineHeight: 22, color: '#333', marginBottom: 16 },
+  link: { textDecorationLine: 'underline' },
   small: { fontSize: 12, color: '#888', marginTop: 8 },
   footer: { paddingHorizontal: 24, paddingBottom: 48, gap: 16 },
   buttonRow: { width: '100%' },
