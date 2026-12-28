@@ -15,7 +15,7 @@ export interface LiveSessionCallbacks {
   onLearnerTranscript?: (text: string) => void;
   onAudioChunk(bytes: Uint8Array): void;
   onTurnComplete?: () => void;
-  onClose(): void;
+  onClose(closedByApp: boolean): void;
   onError(err: Error): void;
 }
 
@@ -36,6 +36,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 export class LiveSession {
   private ws: WebSocket;
+  private closedByApp = false; // close() was called, so the close is not a drop
 
   constructor(tokenName: string, config: LiveSessionConfig, callbacks: LiveSessionCallbacks) {
     // Constrained endpoint for ephemeral tokens; token goes as access_token (not key).
@@ -115,8 +116,10 @@ export class LiveSession {
       if (sc.turnComplete) callbacks.onTurnComplete?.();
     };
 
-    this.ws.onerror = () => callbacks.onError(new Error('WebSocket error'));
-    this.ws.onclose = () => callbacks.onClose();
+    this.ws.onerror = () => {
+      if (!this.closedByApp) callbacks.onError(new Error('WebSocket error'));
+    };
+    this.ws.onclose = () => callbacks.onClose(this.closedByApp);
   }
 
   // Sends a typed learner turn (e.g. a corrected line). A steering note, if given, goes first
@@ -191,6 +194,7 @@ export class LiveSession {
   }
 
   close() {
+    this.closedByApp = true;
     this.ws.close();
   }
 }

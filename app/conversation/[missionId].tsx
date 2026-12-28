@@ -15,6 +15,7 @@ import { selectNpc } from '../../src/live/selectNpc';
 import { checkTurn, fetchHint, fetchTranslation } from '../../src/gemini/client';
 import { createMissionState, applyTurnCheck, computeBadge, type MissionState } from '../../src/state/missionState';
 import TasksSheet from '../../src/components/TasksSheet';
+import ConnectionDialog from '../../src/components/ConnectionDialog';
 import { LiveSession } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
@@ -66,14 +67,31 @@ function AppBar({
   );
 }
 
+// Restart after a dropped connection gives the conversation a new key, so React builds it from
+// nothing: anything still running for the old one (a task check, a hint) can't reach the new one.
 export default function ConversationScreen() {
+  const [restarts, setRestarts] = useState(0);
+  return (
+    <Conversation
+      key={restarts}
+      isRestart={restarts > 0}
+      onRestart={() => {
+        void sharedPlayer.unlock(); // inside the tap, so the opening line can play
+        setRestarts(n => n + 1);
+      }}
+    />
+  );
+}
+
+function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart: () => void }) {
   // Read when the screen opens, so choices saved by welcome in this visit are used.
   const [settings] = useState(getSettings);
   const LEARNING_LANGUAGE_NAME = languageName(settings.learningLanguage);
   const TRANSLATION_LANGUAGE_NAME = languageName(settings.translationLanguage);
   const CITY_NAME = cityName(settings);
   const { missionId } = useLocalSearchParams<{ missionId: string }>();
-  const [phase, setPhase] = useState<Phase>('checking');
+  const [phase, setPhase] = useState<Phase>(isRestart ? 'connecting' : 'checking');
+  const [dropped, setDropped] = useState(false); // the connection was lost mid-conversation
   const [npc, setNpc] = useState<Npc | null>(null);
 
   // Bubble state
@@ -231,6 +249,30 @@ export default function ConversationScreen() {
       }
     })();
   }
+
+  // The connection is gone mid-conversation: stop the microphone and the NPC, and say so.
+  // Uses only refs and state setters, so the session callbacks can call it at any time.
+  function handleDrop() {
+    sessionRef.current?.close();
+    sessionRef.current = null;
+    micRef.current?.stop();
+    micRef.current = null;
+    sharedPlayer.clear();
+    if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
+    stopAwaitingTranscript();
+    stopAwaitingEditReply();
+    setSpeakPhase('idle');
+    setIsNpcPlaying(false);
+    setPlayingBubbleId(null);
+    setDropped(true);
+  }
+
+  // Going offline does not reliably close an open connection, so listen for it too.
+  useEffect(() => {
+    if (phase !== 'active') return;
+    window.addEventListener('offline', handleDrop);
+    return () => window.removeEventListener('offline', handleDrop);
+  }, [phase]);
 
   // --- Phase 1: check mic permission ---
   useEffect(() => {
@@ -533,18 +575,19 @@ export default function ConversationScreen() {
                 interruptedRef.current = false;
               }
             },
-            onClose() {
+            onClose(closedByApp) {
               stopAwaitingTranscript();
               stopAwaitingEditReply();
               setSpeakPhase(p => (p === 'transcribing' ? 'idle' : p));
+              if (!closedByApp && handedOff) handleDrop();
             },
             onError() {
               stopAwaitingTranscript();
-              if (!cancelled || handedOff) {
-                if (attempt === connectAttempt.current) {
-                  clearTimeout(timer);
-                  setPhase('failed');
-                }
+              if (handedOff) {
+                handleDrop(); // mid-conversation: the dialog, not the "Connection failed" screen
+              } else if (!cancelled && attempt === connectAttempt.current) {
+                clearTimeout(timer);
+                setPhase('failed');
               }
             },
           },
@@ -1099,6 +1142,17 @@ export default function ConversationScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {dropped && (
+        <ConnectionDialog
+          title={uiText('restartTitle', settings)}
+          body={uiText('restartBody', settings)}
+          primaryLabel={uiText('restart', settings)}
+          cancelLabel={uiText('cancelAndLeave', settings)}
+          onPrimary={onRestart}
+          onCancel={handleClose}
+        />
+      )}
     </View>
   );
 }
