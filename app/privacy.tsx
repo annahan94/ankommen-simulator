@@ -5,15 +5,15 @@ import { APP_NAME } from '../constants/app';
 import { features } from '../features';
 import { isWelcomeComplete } from '../src/state/settings';
 
-// DRAFT. Not legally reviewed. Do not merge to main until Anna has approved the text and
-// the date below is filled in. Check each statement against the code when data handling changes.
+// Text approved by Anna, 28 Dec 2026. Not legally reviewed. Check each statement against the
+// code when data handling changes, and update LAST_UPDATED.
 const OPERATOR = {
   name: 'Anna Han',
   street: 'Bergmannstr. 97',
   city: '10961 Berlin, Germany',
   email: 'annahan94@gmail.com',
 };
-const LAST_UPDATED = '[DATE OF APPROVAL]';
+const LAST_UPDATED = '28 December 2026';
 
 type Section = { title: string; paragraphs: string[]; links?: { label: string; url: string }[] };
 
