@@ -160,6 +160,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const editReplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reconnecting
+  const lineLostRef = useRef(false); // a sent line went down with the connection
   const bookmarkRef = useRef(''); // Google's latest handle for continuing this conversation
   const connectionRef = useRef<{ config: LiveSessionConfig; callbacks: LiveSessionCallbacks } | null>(null);
   const droppedAtRef = useRef(0); // 0 while connected
@@ -288,6 +289,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   function handleDrop() {
     if (droppedAtRef.current) return; // already disconnected
     droppedAtRef.current = Date.now();
+    // A line sent but not yet heard is lost. Say so once reconnected.
+    if (awaitingTranscriptRef.current) lineLostRef.current = true;
     sessionRef.current?.close();
     sessionRef.current = null;
     stopHoldTimer();
@@ -406,6 +409,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   async function reconnect(quiet = false) {
     if (reconnectingRef.current) return;
     void sharedPlayer.unlock(); // inside the tap, so the NPC can be heard again
+    // Without a bookmark Google would start a blank conversation: only Restart is honest.
+    if (!bookmarkRef.current) return showDropDialog({ kind: 'restart' });
     if (Date.now() - droppedAtRef.current > BOOKMARK_LIFETIME_MS) return showDropDialog({ kind: 'restart' });
     if (!navigator.onLine) return showDropDialog({ kind: 'resume', note: 'stillOffline' });
     reconnectingRef.current = true;
@@ -445,6 +450,10 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     droppedAtRef.current = 0;
     reconnectFailuresRef.current = 0;
     setDrop(null);
+    if (lineLostRef.current) {
+      lineLostRef.current = false;
+      showSpeechNotice('speechInaudible');
+    }
     if (pendingAudioRef.current || pendingEditRef.current) {
       setSpeakPhase('transcribing');
       if (liveReplyRef.current) {
@@ -465,8 +474,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   useEffect(() => {
     if (phase !== 'active') return;
     function offline() {
-      if (droppedAtRef.current) showDropDialog({ kind: 'resume' }); // was reconnecting quietly
-      else handleDrop();
+      if (!droppedAtRef.current) handleDrop();
+      else if (bookmarkRef.current) showDropDialog({ kind: 'resume' }); // was reconnecting quietly
     }
     window.addEventListener('offline', offline);
     return () => window.removeEventListener('offline', offline);
@@ -784,15 +793,16 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
               if (interruptedRef.current) sendHeldLine();
             },
             onClose(closedByApp) {
+              // First: handleDrop reads what the learner is still waiting for.
+              if (!closedByApp && handedOff) handleDrop();
               stopAwaitingTranscript();
               stopAwaitingEditReply();
               setSpeakPhase(p => (p === 'transcribing' ? 'idle' : p));
-              if (!closedByApp && handedOff) handleDrop();
             },
             onError() {
-              stopAwaitingTranscript();
               if (handedOff) {
                 handleDrop(); // mid-conversation: the dialog, not the "Connection failed" screen
+                stopAwaitingTranscript();
               } else if (!cancelled && attempt === connectAttempt.current) {
                 clearTimeout(timer);
                 setPhase('failed');
