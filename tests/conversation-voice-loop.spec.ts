@@ -133,7 +133,12 @@ function installFakes() {
         }, fake.replyDelay);
       }
     }
-    close() { this.readyState = 3; this.onclose?.({ code: 1000, reason: '' }); }
+    // Like a real socket: the close event comes later, and not at all if already closed.
+    close() {
+      if (this.readyState === 3) return;
+      this.readyState = 3;
+      setTimeout(() => this.onclose?.({ code: 1000, reason: '' }));
+    }
   }
   window.WebSocket = new Proxy(RealSocket, {
     construct: (T, args) => (String(args[0]).includes('generativelanguage') ? new FakeLive() : new T(...(args as [string]))),
@@ -726,4 +731,21 @@ test('a slow quiet attempt shows "Reconnecting…", then delivers the line', asy
   await expect(page.getByText('Mittel, bitte.')).toBeVisible({ timeout: 8000 });
   await expect(dialog(page)).toHaveCount(0);
   expect(await count(page, 'AUDIO')).toBe(1);
+});
+
+test('a line lost in a drop: the learner is told to say it again', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { replyDelay: 2000 });
+  await record(page);
+  await drop(page);
+  await expect(page.getByTestId('speech-notice')).toContainText('Try again');
+});
+
+test('with no bookmark, going offline afterwards still offers only Restart', async ({ page }) => {
+  await start(page);
+  await drop(page);
+  await restartDialog(page);
+  await page.context().setOffline(true);
+  await page.waitForTimeout(500);
+  await restartDialog(page);
 });

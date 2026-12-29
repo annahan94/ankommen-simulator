@@ -44,7 +44,6 @@
     "live-smoke": "tsx scripts/live-smoke.ts",
     "live-resume-smoke": "tsx scripts/live-resume-smoke.ts",
     "test-audio": "tsx scripts/test-audio.ts",
-    "live-speech-smoke": "tsx scripts/live-speech-smoke.ts",
     "test-turn-check": "tsx scripts/test-turn-check.ts",
     "show-prompt": "tsx scripts/show-prompt.ts",
     "test-brief": "playwright test tests/mission-brief.spec.ts",
