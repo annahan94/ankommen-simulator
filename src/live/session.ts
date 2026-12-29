@@ -130,6 +130,11 @@ export class LiveSession {
     this.ws.onclose = (e: CloseEvent) => callbacks.onClose(this.closedByApp, e.reason, e.code);
   }
 
+  // Sending on a closed connection raises no error, so callers check this first.
+  get isOpen() {
+    return this.ws.readyState === 1; // WebSocket.OPEN
+  }
+
   // Sends a typed learner turn (e.g. a corrected line). A steering note, if given, goes first
   // as a hidden turn, the same way sendAudio sends it.
   sendText(text: string, note?: string) {

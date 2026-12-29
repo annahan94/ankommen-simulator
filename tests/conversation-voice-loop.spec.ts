@@ -30,6 +30,7 @@ type Fake = {
   say(text: string, pieces: number): void;
   drop(withError?: boolean): void; // Google closes the connection
   emit(o: object): void;
+  die(): void; // the connection stops working before any close event
   bookmark: string; // handed out on each new connection; empty for none
   refuse: string[]; // close reasons for the next connections
   setups: any[]; // the setup message of every connection
@@ -43,7 +44,7 @@ function installFakes() {
     silentMic: false, noTranscript: false,
     say: () => {},
     drop: () => {},
-    emit: () => {}, bookmark: '', refuse: [], setups: [],
+    emit: () => {}, die: () => {}, bookmark: '', refuse: [], setups: [],
   });
   const RealContext = window.AudioContext;
   window.AudioContext = class extends RealContext {
@@ -80,6 +81,7 @@ function installFakes() {
         this.onclose?.({ code: 1006, reason: '' });
       };
       fake.emit = o => this.emit(o);
+      fake.die = () => { this.readyState = 3; };
       const refusal = fake.refuse.shift();
       setTimeout(() => {
         if (refusal !== undefined) {
@@ -480,9 +482,16 @@ const setups = (page: Page) => page.evaluate(() => window.fake.setups);
 const greetings = async (page: Page) => (await log(page)).filter(x => x.startsWith('TURN Jetzt anfangen')).length;
 const refuse = (page: Page, reason: string, times = 1) => set(page, { refuse: Array(times).fill(reason) });
 
+// Offline and back again: the drop that still shows "Connection lost".
+async function cut(page: Page) {
+  await page.context().setOffline(true);
+  await expect(dialog(page)).toBeVisible();
+  await page.context().setOffline(false);
+}
+
 async function dropped(page: Page, o: Parameters<typeof start>[1] = {}) {
   await start(page, { ...o, bookmark: true });
-  await drop(page);
+  await cut(page);
   await expect(dialog(page)).toContainText('Connection lost');
 }
 
@@ -492,7 +501,7 @@ test('Reconnect keeps bubbles and ticks, and uses the same instruction and voice
   await start(page, { bookmark: true, taskDone: true });
   await exchange(page);
   await expect(page.getByText('Finish', { exact: true })).toBeVisible();
-  await drop(page);
+  await cut(page);
   await expect(dialog(page)).toContainText('You can pick up where you left off.');
   await reconnectBtn(page).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -509,7 +518,7 @@ test('Reconnect keeps bubbles and ticks, and uses the same instruction and voice
 test('an update without a handle does not lose the bookmark', async ({ page }) => {
   await start(page, { bookmark: true });
   await page.evaluate(() => window.fake.emit({ sessionResumptionUpdate: { resumable: false } }));
-  await drop(page);
+  await cut(page);
   await reconnectBtn(page).click();
   await expect(dialog(page)).toHaveCount(0);
   expect((await setups(page))[1].sessionResumption).toEqual({ handle: 'bookmark-1' });
@@ -586,7 +595,7 @@ test('a drop in the middle of an NPC line leaves Speak working', async ({ page }
   await set(page, { pieces: 8 });
   await record(page);
   await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
-  await drop(page);
+  await cut(page);
   await reconnectBtn(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await set(page, { pieces: 1 });
@@ -598,7 +607,7 @@ test('a drop just after a line is sent leaves Speak working', async ({ page }) =
   await start(page, { bookmark: true });
   await set(page, { replyDelay: 2000 });
   await record(page);
-  await drop(page);
+  await cut(page);
   await reconnectBtn(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await set(page, { replyDelay: 400 });
@@ -614,4 +623,107 @@ test('a held line goes out after 10 seconds even if the reply never ends', async
   await record(page);
   expect(await count(page, 'AUDIO')).toBe(1); // held
   await expect.poll(() => count(page, 'AUDIO'), { timeout: 13000 }).toBe(2);
+});
+
+// --- Quiet resume after a silence (cleanup step 1.1c) ---
+
+const connections = async (page: Page) => (await setups(page)).length;
+// The server closes while the browser is online.
+async function silentDrop(page: Page, o: Parameters<typeof start>[1] = {}) {
+  await start(page, { ...o, bookmark: true });
+  await drop(page);
+}
+
+test('a silent close shows nothing and reconnects only when Speak is tapped', async ({ page }) => {
+  await silentDrop(page);
+  await page.waitForTimeout(1500);
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await connections(page)).toBe(1);
+  await exchange(page);
+  expect(await connections(page)).toBe(2);
+  expect(await count(page, 'AUDIO')).toBe(1);
+  expect(await greetings(page)).toBe(1);
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('a close during a recording still delivers it, once', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await drop(page);
+  await sendBtn(page).click();
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await count(page, 'AUDIO')).toBe(1);
+});
+
+test('a connection that died without a close event still delivers the recording', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await page.evaluate(() => window.fake.die());
+  await sendBtn(page).click();
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible();
+  expect(await count(page, 'AUDIO')).toBe(1);
+});
+
+test('an edited line saved after a close is delivered, once', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await exchange(page);
+  await drop(page);
+  await page.getByLabel('Edit line').click();
+  await page.locator('textarea').fill('Klein, bitte.');
+  await page.getByLabel('Save edit').click();
+  await expect(page.getByText('Welche Milch möchtest du?')).toBeVisible();
+  expect(await count(page, 'TURN Klein, bitte.')).toBe(1);
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('a cut-off NPC reply reconnects straight away', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page);
+  await expect.poll(() => connections(page)).toBe(2);
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('a failed quiet attempt shows "Connection lost", and Reconnect sends the held line', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await refuse(page, 'something else');
+  await drop(page);
+  await sendBtn(page).click();
+  await expect(dialog(page)).toContainText('Connection lost');
+  await reconnectBtn(page).click();
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible();
+  expect(await count(page, 'AUDIO')).toBe(1);
+});
+
+test('a bad bookmark on a quiet attempt offers Restart', async ({ page }) => {
+  await silentDrop(page);
+  await refuse(page, 'session not found');
+  await speakBtn(page).click();
+  await restartDialog(page);
+});
+
+test('a slow quiet attempt shows "Reconnecting…", then delivers the line', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await refuse(page, 'session is already connected to an existing client', 4); // about 12 seconds
+  await drop(page);
+  await sendBtn(page).click();
+  await page.waitForTimeout(5000);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(dialog(page)).toContainText('Reconnecting…', { timeout: 8000 });
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible({ timeout: 8000 });
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await count(page, 'AUDIO')).toBe(1);
 });
