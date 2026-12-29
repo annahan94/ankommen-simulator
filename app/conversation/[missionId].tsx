@@ -106,6 +106,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const [rateLimit, setRateLimit] = useState<'retrying' | 'manual' | null>(null);
   const [connectTry, setConnectTry] = useState(0); // bumped by the banner's "Try again"
   const [drop, setDrop] = useState<Drop | null>(null); // the connection was lost mid-conversation
+  const dropRef = useRef(drop); // the dialog as last shown, for listeners set up earlier
+  dropRef.current = drop;
   const [npc, setNpc] = useState<Npc | null>(null);
 
   // Bubble state
@@ -289,8 +291,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   function handleDrop() {
     if (droppedAtRef.current) return; // already disconnected
     droppedAtRef.current = Date.now();
-    // A line sent but not yet heard is lost. Say so once reconnected.
-    if (awaitingTranscriptRef.current) lineLostRef.current = true;
+    // A line sent but not yet answered is lost, spoken or typed. Say so once reconnected.
+    if (awaitingTranscriptRef.current || awaitingEditReplyRef.current) lineLostRef.current = true;
     sessionRef.current?.close();
     sessionRef.current = null;
     stopHoldTimer();
@@ -450,10 +452,11 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     droppedAtRef.current = 0;
     reconnectFailuresRef.current = 0;
     setDrop(null);
-    if (lineLostRef.current) {
-      lineLostRef.current = false;
+    // A new line held during the reconnect means the learner already said it again.
+    if (lineLostRef.current && !pendingAudioRef.current && !pendingEditRef.current) {
       showSpeechNotice('speechInaudible');
     }
+    lineLostRef.current = false;
     if (pendingAudioRef.current || pendingEditRef.current) {
       setSpeakPhase('transcribing');
       if (liveReplyRef.current) {
@@ -475,7 +478,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     if (phase !== 'active') return;
     function offline() {
       if (!droppedAtRef.current) handleDrop();
-      else if (bookmarkRef.current) showDropDialog({ kind: 'resume' }); // was reconnecting quietly
+      // Was reconnecting quietly. A Restart dialog stays: Reconnect can't work from there.
+      else if (bookmarkRef.current && dropRef.current?.kind !== 'restart') showDropDialog({ kind: 'resume' });
     }
     window.addEventListener('offline', offline);
     return () => window.removeEventListener('offline', offline);

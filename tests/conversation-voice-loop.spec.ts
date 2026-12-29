@@ -749,3 +749,39 @@ test('with no bookmark, going offline afterwards still offers only Restart', asy
   await page.waitForTimeout(500);
   await restartDialog(page);
 });
+
+test('a corrected line lost in a drop: the learner is told to say it again', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await exchange(page);
+  await set(page, { replyDelay: 2000 });
+  await page.getByLabel('Edit line').click();
+  await page.locator('textarea').fill('Klein, bitte.');
+  await page.getByLabel('Save edit').click();
+  await expect.poll(() => count(page, 'TURN Klein, bitte.')).toBe(1);
+  await drop(page);
+  await expect(page.getByTestId('speech-notice')).toContainText('Try again');
+});
+
+test('a lost line already said again during the reconnect: no "Try again"', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { replyDelay: 2000 });
+  await record(page);
+  await refuse(page, 'session is already connected to an existing client'); // about 3 seconds
+  await drop(page);
+  await record(page); // said again while reconnecting
+  await expect.poll(() => count(page, 'AUDIO')).toBe(2);
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible();
+  // Checked once: the notice hides itself after 5 seconds, so a retrying check would always pass.
+  expect(await page.getByTestId('speech-notice').count()).toBe(0);
+});
+
+test('a Restart dialog with a bookmark stays Restart when going offline', async ({ page }) => {
+  await dropped(page);
+  await refuse(page, 'session not found');
+  await reconnectBtn(page).click();
+  await restartDialog(page);
+  await page.context().setOffline(true);
+  await page.waitForTimeout(500);
+  await restartDialog(page);
+  await expect(reconnectBtn(page)).toHaveCount(0);
+});
