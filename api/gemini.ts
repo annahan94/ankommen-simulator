@@ -337,11 +337,37 @@ function handleRatingLog(body: Record<string, string>, res: VercelResponse): voi
   res.json({ status: 'ok' });
 }
 
+// --- Size caps ---
+
+// Every Google call is paid by size, so a request far bigger than the app ever sends is refused
+// before it reaches Google. Real sizes (Dec 2026, 12 missions): vocab 339 characters, a vocab line
+// 44, open tasks 184.
+const MAX_TTS_CHARS = 500;
+const MAX_TRANSCRIPT_CHARS = 10000; // grows with the conversation
+const MAX_FIELD_CHARS = 2000;
+
+function sizeProblem(body: Record<string, unknown>): string | null {
+  for (const [key, value] of Object.entries(body)) {
+    if (typeof value !== 'string') return `${key} must be text`;
+    const max = key === 'transcript' ? MAX_TRANSCRIPT_CHARS
+      : body.type === 'tts' && key === 'text' ? MAX_TTS_CHARS
+      : MAX_FIELD_CHARS;
+    if (value.length > max) return `${key} is too long`;
+  }
+  return null;
+}
+
 // --- Router ---
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'method not allowed' });
+    return;
+  }
+
+  const problem = req.body && typeof req.body === 'object' ? sizeProblem(req.body) : 'body must be JSON';
+  if (problem) {
+    res.status(413).json({ error: problem });
     return;
   }
 
