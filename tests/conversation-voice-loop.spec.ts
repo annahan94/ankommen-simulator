@@ -31,6 +31,7 @@ type Fake = {
   drop(withError?: boolean): void; // Google closes the connection
   emit(o: object): void;
   die(): void; // the connection stops working before any close event
+  lateClose(): void; // the close event of the connection that died arrives after all
   bookmark: string; // handed out on each new connection; empty for none
   refuse: string[]; // close reasons for the next connections
   setups: any[]; // the setup message of every connection
@@ -44,7 +45,7 @@ function installFakes() {
     silentMic: false, noTranscript: false,
     say: () => {},
     drop: () => {},
-    emit: () => {}, die: () => {}, bookmark: '', refuse: [], setups: [],
+    emit: () => {}, die: () => {}, lateClose: () => {}, bookmark: '', refuse: [], setups: [],
   });
   const RealContext = window.AudioContext;
   window.AudioContext = class extends RealContext {
@@ -81,7 +82,10 @@ function installFakes() {
         this.onclose?.({ code: 1006, reason: '' });
       };
       fake.emit = o => this.emit(o);
-      fake.die = () => { this.readyState = 3; };
+      fake.die = () => {
+        this.readyState = 3;
+        fake.lateClose = () => this.onclose?.({ code: 1006, reason: '' });
+      };
       const refusal = fake.refuse.shift();
       setTimeout(() => {
         if (refusal !== undefined) {
@@ -784,4 +788,17 @@ test('a Restart dialog with a bookmark stays Restart when going offline', async 
   await page.waitForTimeout(500);
   await restartDialog(page);
   await expect(reconnectBtn(page)).toHaveCount(0);
+});
+
+test('a late close from the old connection leaves the line sent on the new one alone', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { noTranscript: true, replyDelay: 1500 });
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await page.evaluate(() => window.fake.die());
+  await sendBtn(page).click(); // the app reconnects and sends the recording
+  await expect.poll(() => count(page, 'AUDIO')).toBe(1);
+  await page.evaluate(() => window.fake.lateClose());
+  await expect(page.getByTestId('speech-notice')).toContainText('Try again');
 });
