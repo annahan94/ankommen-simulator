@@ -28,6 +28,7 @@ type Fake = {
   silentMic: boolean; // the microphone records nothing
   noTranscript: boolean; // Gemini replies but never sends the learner's words
   say(text: string, pieces: number): void;
+  drop(withError?: boolean): void; // Google closes the connection
 };
 declare global { interface Window { fake: Fake } }
 
@@ -37,6 +38,7 @@ function installFakes() {
     replies: ['Welche Größe darf es sein?', 'Welche Milch möchtest du?', 'Warm oder kalt?'],
     silentMic: false, noTranscript: false,
     say: () => {},
+    drop: () => {},
   });
   const RealContext = window.AudioContext;
   window.AudioContext = class extends RealContext {
@@ -64,8 +66,14 @@ function installFakes() {
     onopen?: () => void;
     onmessage?: (e: { data: string }) => void;
     onclose?: () => void;
+    onerror?: () => void;
     constructor() {
       fake.say = (t, n) => this.say(t, n);
+      fake.drop = (withError) => {
+        this.readyState = 3;
+        if (withError) this.onerror?.();
+        this.onclose?.();
+      };
       setTimeout(() => {
         this.readyState = 1;
         this.onopen?.();
@@ -113,7 +121,7 @@ function installFakes() {
   });
 }
 
-async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: string) => boolean } = {}) {
+async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: string) => boolean; holdCheck?: Promise<void> } = {}) {
   const played: number[] = []; // time of every audio piece handed to the player
   page.on('console', m => { if (m.text().startsWith('[audio] queue')) played.push(Date.now()); });
   await page.route('**/api/live-token**', r => r.fulfill({ json: { name: 'fake' } }));
@@ -121,7 +129,7 @@ async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: 
     systemInstruction: 'x', voiceName: 'Bodi', openingLine: "Morgen, was darf's sein?", npcRoleDe: 'der Barista',
     topics: ['size', 'milk', 'temp', 'here'], register: 'du', challenge: null, challengeText: null, languageReminder: REMINDER,
   } }));
-  await page.route('**/api/gemini**', r => {
+  await page.route('**/api/gemini**', async r => {
     const body = r.request().postDataJSON();
     const result = body.type === 'debrief'
       ? { tips: [], compliment: { youSaid: 'a', why: 'b' }, challenge: null, wordsPractised: [] }
@@ -130,6 +138,7 @@ async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: 
           npcSaidGoodbye: false,
           npcLanguageOk: !o.isSlip?.(body.transcript),
         };
+    await o.holdCheck;
     return r.fulfill({ json: { status: 'ok', result } });
   });
   await page.addInitScript(installFakes);
@@ -384,4 +393,63 @@ test('an edit saved while the NPC is still replying replaces that reply', async 
   await expect(page.getByText('Welche Milch möchtest du?')).toBeVisible({ timeout: 8000 });
   await expect(page.getByText('Welche Größe darf es sein?')).toHaveCount(0);
   await expect(speakBtn(page)).toBeVisible({ timeout: 8000 });
+});
+
+// --- A dropped connection (cleanup step 1.1a) ---
+
+const dialog = (page: Page) => page.getByTestId('connection-dialog');
+const drop = (page: Page, withError = false) => page.evaluate(e => window.fake.drop(e), withError);
+
+test('the server closing mid-recording shows the dialog and frees the microphone', async ({ page }) => {
+  await start(page);
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await drop(page);
+  await expect(dialog(page)).toContainText("Conversation can't continue");
+  await expect(dialog(page)).toContainText("You'll need to start again from the beginning.");
+  await expect.poll(() => tracks(page)).toEqual(['ended']);
+});
+
+test('a connection error mid-conversation shows the dialog, not "Connection failed"', async ({ page }) => {
+  await start(page);
+  await drop(page, true);
+  await expect(dialog(page)).toBeVisible();
+  await expect(page.getByText('Connection failed')).toHaveCount(0);
+});
+
+test('going offline shows the dialog once, and Cancel and leave returns to the brief', async ({ page, context }) => {
+  await start(page);
+  await context.setOffline(true);
+  await expect(dialog(page)).toHaveCount(1);
+  await context.setOffline(false);
+  await dialog(page).getByText('Cancel and leave').click();
+  await expect(page.getByText('Start conversation')).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('closing with ✕ shows no dialog', async ({ page }) => {
+  await start(page);
+  await page.getByLabel('Close', { exact: true }).last().click();
+  await expect(page.getByText('Start conversation')).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('Restart begins again, and a late task check ticks nothing', async ({ page }) => {
+  let answer = () => {};
+  const holdCheck = new Promise<void>(r => { answer = r; });
+  await start(page, { taskDone: true, holdCheck });
+  await exchange(page); // the check for this line is still unanswered
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible();
+  await drop(page);
+  // Requests from here on complete nothing: only the old conversation's answer says "done".
+  await page.route('**/api/gemini**', r => r.fulfill({ json: { status: 'ok', result: { completedTaskIds: [], npcSaidGoodbye: false, npcLanguageOk: true } } }));
+  const before = await count(page, 'turnComplete');
+  await dialog(page).getByText('Restart', { exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(() => count(page, 'turnComplete')).toBe(before + 1); // the new opening line
+  await expect(page.getByText("Morgen, was darf's sein?")).toBeVisible();
+  await expect(page.getByText('Mittel, bitte.')).toHaveCount(0);
+  answer();
+  await page.waitForTimeout(500);
+  await expect(page.getByText('Finish', { exact: true })).toHaveCount(0);
 });
