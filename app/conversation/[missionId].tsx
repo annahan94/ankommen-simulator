@@ -35,6 +35,7 @@ const HELD_LINE_TIMEOUT_MS = 10000;
 const BOOKMARK_LIFETIME_MS = 2 * 60 * 60 * 1000;
 const BUSY_RETRY_MS = 3000;
 const BUSY_GIVE_UP_MS = 130000; // Google can count the old connection as open for two minutes
+const QUIET_LIMIT_MS = 10000; // a silent reconnect taking longer than this shows the dialog
 
 // What the dialog says after a drop.
 type Drop = { kind: 'restart' } | { kind: 'resume'; note?: 'stillOffline' | 'rateLimited' } | { kind: 'reconnecting' };
@@ -159,6 +160,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const connectionRef = useRef<{ config: LiveSessionConfig; callbacks: LiveSessionCallbacks } | null>(null);
   const droppedAtRef = useRef(0); // 0 while connected
   const reconnectFailuresRef = useRef(0);
+  const reconnectingRef = useRef(false); // one attempt at a time
   const reconnectSessionRef = useRef<LiveSession | null>(null); // not yet set up
   const aliveRef = useRef(true);
   const heldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -225,7 +227,14 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   }
 
   function sendEditedLine(text: string) {
-    if (!sessionRef.current) return;
+    if (!sessionRef.current?.isOpen) {
+      // Disconnected: hold the line and reconnect; it goes out once the connection is back.
+      handleDrop();
+      pendingEditRef.current = text;
+      setSpeakPhase('transcribing');
+      void reconnect(true);
+      return;
+    }
     sessionRef.current.sendText(text, nextNote());
     trackerLearnerRef.current = text; // the topic tracker reads it when the reply ends
     stopAwaitingEditReply();
@@ -269,13 +278,29 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     })();
   }
 
-  // The connection is gone mid-conversation: stop the microphone and the NPC, and say so.
+  // The connection is gone mid-conversation. After a silence, with the learner online and a
+  // bookmark to resume from, show nothing and reconnect when it is next needed. Otherwise say so.
   // Uses only refs and state setters, so the session callbacks can call it at any time.
   function handleDrop() {
-    if (droppedAtRef.current) return; // already showing
+    if (droppedAtRef.current) return; // already disconnected
     droppedAtRef.current = Date.now();
     sessionRef.current?.close();
     sessionRef.current = null;
+    stopHoldTimer();
+    if (navigator.onLine && bookmarkRef.current) {
+      // A cut-off reply, or a learner waiting for one, can't wait for the next tap.
+      if (liveReplyRef.current || awaitingTranscriptRef.current || awaitingEditReplyRef.current
+        || pendingAudioRef.current || pendingEditRef.current) void reconnect(true);
+      return;
+    }
+    // A held line is gone: the learner says it again.
+    pendingAudioRef.current = null;
+    pendingEditRef.current = null;
+    showDropDialog({ kind: bookmarkRef.current ? 'resume' : 'restart' });
+  }
+
+  // Stops the microphone and the NPC, and puts the dialog up.
+  function showDropDialog(next: Drop) {
     micRef.current?.stop();
     micRef.current = null;
     sharedPlayer.clear();
@@ -283,17 +308,14 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     stopAwaitingTranscript();
     stopAwaitingEditReply();
     stopHoldTimer();
-    // The NPC is no longer talking, and a held line is gone: the learner says it again.
     liveReplyRef.current = false;
     interruptedRef.current = false;
     mutedRef.current = false;
     lateReplyRef.current = false;
-    pendingAudioRef.current = null;
-    pendingEditRef.current = null;
     setSpeakPhase('idle');
     setIsNpcPlaying(false);
     setPlayingBubbleId(null);
-    setDrop({ kind: bookmarkRef.current ? 'resume' : 'restart' });
+    setDrop(next);
   }
 
   function stopHoldTimer() {
@@ -304,10 +326,10 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   // Sends the line that was waiting for the NPC's reply to end.
   function sendHeldLine() {
     stopHoldTimer();
+    if (!sessionRef.current?.isOpen) return; // stays held until the connection is back
     const audio = pendingAudioRef.current;
     const text = pendingEditRef.current;
     interruptedRef.current = false;
-    if (!sessionRef.current) return;
     pendingAudioRef.current = null;
     pendingEditRef.current = null;
     if (audio) {
@@ -346,7 +368,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
       const timer = setTimeout(() => {
         session.close();
         resolve('failed');
-      }, 10000);
+      }, 15000);
       const session: LiveSession = new LiveSession(
         tokenName,
         { ...connection.config, resumeHandle: bookmarkRef.current },
@@ -376,40 +398,74 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     });
   }
 
-  async function reconnect() {
+  // quiet: after a silence, with no dialog unless it fails or takes too long.
+  async function reconnect(quiet = false) {
+    if (reconnectingRef.current) return;
     void sharedPlayer.unlock(); // inside the tap, so the NPC can be heard again
-    if (Date.now() - droppedAtRef.current > BOOKMARK_LIFETIME_MS) return setDrop({ kind: 'restart' });
-    if (!navigator.onLine) return setDrop({ kind: 'resume', note: 'stillOffline' });
-    setDrop({ kind: 'reconnecting' });
+    if (Date.now() - droppedAtRef.current > BOOKMARK_LIFETIME_MS) return showDropDialog({ kind: 'restart' });
+    if (!navigator.onLine) return showDropDialog({ kind: 'resume', note: 'stillOffline' });
+    reconnectingRef.current = true;
+    let slowTimer: ReturnType<typeof setTimeout> | undefined;
+    if (quiet) {
+      const slow = () => {
+        // Never cut off a recording: wait until it has been sent.
+        if (micRef.current) slowTimer = setTimeout(slow, 1000);
+        else setDrop({ kind: 'reconnecting' });
+      };
+      slowTimer = setTimeout(slow, QUIET_LIMIT_MS);
+    } else {
+      setDrop({ kind: 'reconnecting' });
+    }
     const started = Date.now();
     let result = await resumeSession();
     while (result === 'busy' && aliveRef.current && Date.now() - started < BUSY_GIVE_UP_MS) {
       await new Promise(r => setTimeout(r, BUSY_RETRY_MS));
-      if (!aliveRef.current) return;
+      if (!aliveRef.current) break;
       result = await resumeSession();
     }
+    clearTimeout(slowTimer);
+    reconnectingRef.current = false;
     if (!aliveRef.current) return;
-    if (result === 'ok') {
-      droppedAtRef.current = 0;
-      reconnectFailuresRef.current = 0;
-      setDrop(null);
-    } else if (result === 'gone' || result === 'busy') {
-      setDrop({ kind: 'restart' });
-    } else if (result === 'rateLimited') {
-      setDrop({ kind: 'resume', note: 'rateLimited' });
-    } else if (!navigator.onLine) {
-      setDrop({ kind: 'resume', note: 'stillOffline' });
+    if (result === 'ok') return resumed();
+    if (result === 'gone' || result === 'busy') return showDropDialog({ kind: 'restart' });
+    let note: 'rateLimited' | 'stillOffline' | undefined;
+    if (result === 'rateLimited') note = 'rateLimited';
+    else if (!navigator.onLine) note = 'stillOffline';
+    else if (++reconnectFailuresRef.current >= 2) return showDropDialog({ kind: 'restart' });
+    // While the learner is recording, say nothing yet: sending tries again.
+    if (quiet && micRef.current) return;
+    showDropDialog({ kind: 'resume', note });
+  }
+
+  function resumed() {
+    droppedAtRef.current = 0;
+    reconnectFailuresRef.current = 0;
+    setDrop(null);
+    if (pendingAudioRef.current || pendingEditRef.current) {
+      setSpeakPhase('transcribing');
+      if (liveReplyRef.current) {
+        // The rest of a cut-off reply is on its way: send after it, as after an interrupt.
+        interruptedRef.current = true;
+        startHoldTimer();
+      } else {
+        sendHeldLine();
+      }
     } else {
-      reconnectFailuresRef.current += 1;
-      setDrop({ kind: reconnectFailuresRef.current >= 2 ? 'restart' : 'resume' });
+      // The rest of a cut-off reply sets this again when it arrives. If it never does, the next
+      // silence must not count as a cut-off reply.
+      liveReplyRef.current = false;
     }
   }
 
   // Going offline does not reliably close an open connection, so listen for it too.
   useEffect(() => {
     if (phase !== 'active') return;
-    window.addEventListener('offline', handleDrop);
-    return () => window.removeEventListener('offline', handleDrop);
+    function offline() {
+      if (droppedAtRef.current) showDropDialog({ kind: 'resume' }); // was reconnecting quietly
+      else handleDrop();
+    }
+    window.addEventListener('offline', offline);
+    return () => window.removeEventListener('offline', offline);
   }, [phase]);
 
   // --- Phase 1: check mic permission ---
@@ -799,10 +855,15 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
       mic.start().then(() => setSpeakPhase('recording')).catch(() => {
         if (micRef.current === mic) micRef.current = null;
       });
+      // Disconnected after a silence: reconnect while the learner speaks.
+      if (!sessionRef.current?.isOpen) {
+        handleDrop();
+        void reconnect(true);
+      }
     } else {
       const rawBytes = micRef.current?.stop() ?? new Uint8Array(0);
       micRef.current = null;
-      if (rawBytes.length > 0 && sessionRef.current) {
+      if (rawBytes.length > 0) {
         // Silent or too short: don't send it, say why, and let the learner try again.
         const verdict = checkSpeech(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
         if (verdict !== 'ok') {
@@ -813,7 +874,12 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
         setSpeakPhase('transcribing');
         const trimmed = trimSilence(new Int16Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength / 2));
         const bytes = trimmed.length > 0 ? new Uint8Array(trimmed.buffer) : rawBytes;
-        if (interruptedRef.current) {
+        if (!sessionRef.current?.isOpen) {
+          // Disconnected: hold the recording; it goes out once the connection is back.
+          handleDrop();
+          pendingAudioRef.current = { bytes };
+          void reconnect(true);
+        } else if (interruptedRef.current) {
           // NPC turn not finished yet — hold bytes until turnComplete.
           // Don't call note() here: the tracker hasn't processed the NPC's interrupted turn yet.
           // note() is called in onTurnComplete after the tracker is up to date.
