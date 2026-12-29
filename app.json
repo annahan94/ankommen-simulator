@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ankommen Simulator",
     "slug": "ankommen-simulator",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ankommensimulator",
