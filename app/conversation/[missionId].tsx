@@ -35,6 +35,7 @@ const HELD_LINE_TIMEOUT_MS = 10000;
 const BOOKMARK_LIFETIME_MS = 2 * 60 * 60 * 1000;
 const BUSY_RETRY_MS = 3000;
 const BUSY_GIVE_UP_MS = 130000; // Google can count the old connection as open for two minutes
+const RATE_RETRY_MS = 3000; // a rate-limited start is retried once, after this long
 const QUIET_LIMIT_MS = 10000; // a silent reconnect taking longer than this shows the dialog
 
 // What the dialog says after a drop.
@@ -101,6 +102,9 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const CITY_NAME = cityName(settings);
   const { missionId } = useLocalSearchParams<{ missionId: string }>();
   const [phase, setPhase] = useState<Phase>(isRestart ? 'connecting' : 'checking');
+  // Google refused the start with "too many requests": retrying by itself, or waiting for a tap
+  const [rateLimit, setRateLimit] = useState<'retrying' | 'manual' | null>(null);
+  const [connectTry, setConnectTry] = useState(0); // bumped by the banner's "Try again"
   const [drop, setDrop] = useState<Drop | null>(null); // the connection was lost mid-conversation
   const [npc, setNpc] = useState<Npc | null>(null);
 
@@ -496,12 +500,19 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     let handedOff = false;
     let session: LiveSession | null = null;
 
-    const timer = setTimeout(() => {
-      if (!cancelled) {
-        session?.close();
-        setPhase('failed');
-      }
-    }, 10000);
+    let timer: ReturnType<typeof setTimeout>;
+    // Gives the connection 10 seconds. A retry after "too many requests" starts them again.
+    function startTimer() {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!cancelled) {
+          session?.close();
+          setRateLimit(null);
+          setPhase('failed');
+        }
+      }, 10000);
+    }
+    startTimer();
 
     async function connect() {
       try {
@@ -522,7 +533,22 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
           languageReminder?: string;
         } = await promptRes.json();
         const voiceParam = promptData.voiceName ? `?voiceName=${encodeURIComponent(promptData.voiceName)}` : '';
-        const tokenRes = await fetch(`/api/live-token${voiceParam}`, { method: 'POST' });
+        const mintToken = () => fetch(`/api/live-token${voiceParam}`, { method: 'POST' });
+        let tokenRes = await mintToken();
+        if (tokenRes.status === 429 && !cancelled) {
+          setRateLimit('retrying');
+          startTimer();
+          await new Promise(r => setTimeout(r, RATE_RETRY_MS));
+          if (cancelled) return;
+          startTimer();
+          tokenRes = await mintToken();
+          if (tokenRes.status === 429 && !cancelled) {
+            clearTimeout(timer);
+            setRateLimit('manual');
+            return;
+          }
+        }
+        if (!cancelled) setRateLimit(null);
         if (!tokenRes.ok) throw new Error('fetch failed');
         const tokenData: { name?: string } = await tokenRes.json();
         if (!tokenData.name || !promptData.systemInstruction) throw new Error('data missing');
@@ -791,7 +817,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
         sessionRef.current = null;
       }
     };
-  }, [phase, missionId]);
+  }, [phase, missionId, connectTry]);
 
   // Auto-scroll to latest bubble whenever content changes (including hint)
   useEffect(() => {
@@ -959,8 +985,23 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
         <View style={[s.flex, s.center]}>
           <Text style={s.missionDe}>{mission.title.de}</Text>
           <Text style={s.missionEn}>{mission.title.en}</Text>
-          <ActivityIndicator size="large" style={{ marginTop: 32 }} />
+          {!rateLimit && <ActivityIndicator size="large" style={{ marginTop: 32 }} />}
         </View>
+        {rateLimit && (
+          <View style={s.rateBanner} testID="rate-limit-banner">
+            {rateLimit === 'retrying' && <ActivityIndicator size="small" color="#fff" />}
+            <Text style={s.rateBannerText}>{uiText(rateLimit === 'retrying' ? 'rateRetrying' : 'rateLimited', settings)}</Text>
+            {rateLimit === 'manual' && (
+              <TouchableOpacity
+                style={s.rateRetryBtn}
+                accessibilityRole="button"
+                onPress={() => { setRateLimit(null); setConnectTry(n => n + 1); }}
+              >
+                <Text style={s.rateRetryText}>{uiText('tryAgain', settings)}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </View>
     );
   }
@@ -1391,6 +1432,10 @@ const s = StyleSheet.create({
   npcIconRow: { flexDirection: 'row', gap: 12, marginTop: 4, paddingHorizontal: 2 },
   translationText: { fontSize: 13, color: '#555', marginTop: 4, paddingHorizontal: 2 },
   globeSpinner: { width: 20, height: 20 },
+  rateBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 32, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#C62828' },
+  rateBannerText: { flex: 1, fontSize: 14, color: '#fff' },
+  rateRetryBtn: { backgroundColor: '#fff', borderRadius: 16, paddingVertical: 8, paddingHorizontal: 14 },
+  rateRetryText: { fontSize: 14, fontWeight: '600', color: '#C62828' },
   speechNotice: { marginHorizontal: 16, marginBottom: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#F0F0F0' },
   speechNoticeText: { fontSize: 14, color: '#1A1A1A', textAlign: 'center' },
   hintBubbleWrap: { alignSelf: 'flex-end', maxWidth: '85%' },
