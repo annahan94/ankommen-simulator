@@ -16,7 +16,7 @@ import { checkTurn, fetchHint, fetchTranslation } from '../../src/gemini/client'
 import { createMissionState, applyTurnCheck, computeBadge, type MissionState } from '../../src/state/missionState';
 import TasksSheet from '../../src/components/TasksSheet';
 import ConnectionDialog from '../../src/components/ConnectionDialog';
-import { LiveSession } from '../../src/live/session';
+import { LiveSession, type LiveSessionCallbacks, type LiveSessionConfig } from '../../src/live/session';
 import { MicRecorder } from '../../src/audio/recorder.web';
 import MicPermissionScreen from '../../src/components/MicPermissionScreen';
 import { sharedPlayer } from '../../src/audio/sharedPlayer.web';
@@ -30,6 +30,15 @@ type SpeechNoticeKey = 'speechSilent' | 'speechTooShort' | 'speechInaudible';
 
 // After sending, how long to wait for Gemini's transcript of the learner before giving up.
 const TRANSCRIPT_TIMEOUT_MS = 10000;
+// A line held until the NPC's reply ends goes out after this long anyway.
+const HELD_LINE_TIMEOUT_MS = 10000;
+const BOOKMARK_LIFETIME_MS = 2 * 60 * 60 * 1000;
+const BUSY_RETRY_MS = 3000;
+const BUSY_GIVE_UP_MS = 130000; // Google can count the old connection as open for two minutes
+
+// What the dialog says after a drop.
+type Drop = { kind: 'restart' } | { kind: 'resume'; note?: 'stillOffline' | 'rateLimited' } | { kind: 'reconnecting' };
+type ReconnectResult = 'ok' | 'busy' | 'gone' | 'rateLimited' | 'failed';
 
 type Bubble = {
   id: string;
@@ -91,7 +100,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const CITY_NAME = cityName(settings);
   const { missionId } = useLocalSearchParams<{ missionId: string }>();
   const [phase, setPhase] = useState<Phase>(isRestart ? 'connecting' : 'checking');
-  const [dropped, setDropped] = useState(false); // the connection was lost mid-conversation
+  const [drop, setDrop] = useState<Drop | null>(null); // the connection was lost mid-conversation
   const [npc, setNpc] = useState<Npc | null>(null);
 
   // Bubble state
@@ -144,6 +153,16 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const pendingEditRef = useRef<string | null>(null); // corrected line held until an interrupted reply ends
   const awaitingEditReplyRef = useRef(false); // corrected line sent, NPC's reply not finished yet
   const editReplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Reconnecting
+  const bookmarkRef = useRef(''); // Google's latest handle for continuing this conversation
+  const connectionRef = useRef<{ config: LiveSessionConfig; callbacks: LiveSessionCallbacks } | null>(null);
+  const droppedAtRef = useRef(0); // 0 while connected
+  const reconnectFailuresRef = useRef(0);
+  const reconnectSessionRef = useRef<LiveSession | null>(null); // not yet set up
+  const aliveRef = useRef(true);
+  const heldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lateReplyRef = useRef(false); // a held line went out before the reply ahead of it ended
 
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const missionStateRef = useRef<MissionState>(createMissionState());
@@ -253,6 +272,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   // The connection is gone mid-conversation: stop the microphone and the NPC, and say so.
   // Uses only refs and state setters, so the session callbacks can call it at any time.
   function handleDrop() {
+    if (droppedAtRef.current) return; // already showing
+    droppedAtRef.current = Date.now();
     sessionRef.current?.close();
     sessionRef.current = null;
     micRef.current?.stop();
@@ -261,10 +282,127 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
     stopAwaitingTranscript();
     stopAwaitingEditReply();
+    stopHoldTimer();
+    // The NPC is no longer talking, and a held line is gone: the learner says it again.
+    liveReplyRef.current = false;
+    interruptedRef.current = false;
+    mutedRef.current = false;
+    lateReplyRef.current = false;
+    pendingAudioRef.current = null;
+    pendingEditRef.current = null;
     setSpeakPhase('idle');
     setIsNpcPlaying(false);
     setPlayingBubbleId(null);
-    setDropped(true);
+    setDrop({ kind: bookmarkRef.current ? 'resume' : 'restart' });
+  }
+
+  function stopHoldTimer() {
+    if (heldTimerRef.current) clearTimeout(heldTimerRef.current);
+    heldTimerRef.current = null;
+  }
+
+  // Sends the line that was waiting for the NPC's reply to end.
+  function sendHeldLine() {
+    stopHoldTimer();
+    const audio = pendingAudioRef.current;
+    const text = pendingEditRef.current;
+    interruptedRef.current = false;
+    if (!sessionRef.current) return;
+    pendingAudioRef.current = null;
+    pendingEditRef.current = null;
+    if (audio) {
+      // nextNote() here, not earlier: the tracker has now seen the NPC's interrupted turn.
+      sessionRef.current.sendAudio(audio.bytes, nextNote());
+      startAwaitingTranscript();
+    } else if (text) {
+      sendEditedLine(text);
+    }
+  }
+
+  function startHoldTimer() {
+    stopHoldTimer();
+    heldTimerRef.current = setTimeout(() => {
+      lateReplyRef.current = true;
+      sendHeldLine();
+    }, HELD_LINE_TIMEOUT_MS);
+  }
+
+  // One try at continuing the conversation from the last bookmark.
+  async function resumeSession(): Promise<ReconnectResult> {
+    const connection = connectionRef.current!;
+    let tokenName: string | undefined;
+    try {
+      const res = await fetch(`/api/live-token?voiceName=${encodeURIComponent(connection.config.voiceName)}`, { method: 'POST' });
+      if (res.status === 429) return 'rateLimited';
+      if (!res.ok) return 'failed';
+      tokenName = ((await res.json()) as { name?: string }).name;
+    } catch {
+      return 'failed';
+    }
+    if (!tokenName || !aliveRef.current) return 'failed';
+
+    return new Promise<ReconnectResult>(resolve => {
+      let ready = false;
+      const timer = setTimeout(() => {
+        session.close();
+        resolve('failed');
+      }, 10000);
+      const session: LiveSession = new LiveSession(
+        tokenName,
+        { ...connection.config, resumeHandle: bookmarkRef.current },
+        {
+          ...connection.callbacks,
+          onSetupComplete() {
+            clearTimeout(timer);
+            if (!aliveRef.current) return session.close();
+            ready = true;
+            reconnectSessionRef.current = null;
+            sessionRef.current = session;
+            resolve('ok');
+          },
+          onClose(closedByApp, reason, code) {
+            if (ready) return connection.callbacks.onClose(closedByApp, reason, code);
+            clearTimeout(timer);
+            if (reason.includes('already connected')) resolve('busy');
+            else if (reason.includes('session not found')) resolve('gone');
+            else resolve('failed');
+          },
+          onError() {
+            if (ready) handleDrop(); // before that, onClose follows and says why
+          },
+        },
+      );
+      reconnectSessionRef.current = session;
+    });
+  }
+
+  async function reconnect() {
+    void sharedPlayer.unlock(); // inside the tap, so the NPC can be heard again
+    if (Date.now() - droppedAtRef.current > BOOKMARK_LIFETIME_MS) return setDrop({ kind: 'restart' });
+    if (!navigator.onLine) return setDrop({ kind: 'resume', note: 'stillOffline' });
+    setDrop({ kind: 'reconnecting' });
+    const started = Date.now();
+    let result = await resumeSession();
+    while (result === 'busy' && aliveRef.current && Date.now() - started < BUSY_GIVE_UP_MS) {
+      await new Promise(r => setTimeout(r, BUSY_RETRY_MS));
+      if (!aliveRef.current) return;
+      result = await resumeSession();
+    }
+    if (!aliveRef.current) return;
+    if (result === 'ok') {
+      droppedAtRef.current = 0;
+      reconnectFailuresRef.current = 0;
+      setDrop(null);
+    } else if (result === 'gone' || result === 'busy') {
+      setDrop({ kind: 'restart' });
+    } else if (result === 'rateLimited') {
+      setDrop({ kind: 'resume', note: 'rateLimited' });
+    } else if (!navigator.onLine) {
+      setDrop({ kind: 'resume', note: 'stillOffline' });
+    } else {
+      reconnectFailuresRef.current += 1;
+      setDrop({ kind: reconnectFailuresRef.current >= 2 ? 'restart' : 'resume' });
+    }
   }
 
   // Going offline does not reliably close an open connection, so listen for it too.
@@ -379,15 +517,16 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
           })
           .filter((v, i, arr) => v.length >= 3 && arr.indexOf(v) === i);
 
-        session = new LiveSession(
-          tokenData.name,
-          {
+        const config: LiveSessionConfig = {
             systemInstruction: promptData.systemInstruction,
             voiceName: promptData.voiceName ?? 'Puck',
             customVocabulary,
             languageCodes: [speechLanguageCode(settings.learningLanguage)],
-          },
-          {
+        };
+        const callbacks: LiveSessionCallbacks = {
+            onBookmark(handle) {
+              bookmarkRef.current = handle;
+            },
             onSetupComplete() {
               if (cancelled || attempt !== connectAttempt.current) return;
               clearTimeout(timer);
@@ -485,13 +624,16 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
+              // The end of a reply that a held line stopped waiting for says nothing about that line.
+              const late = lateReplyRef.current;
+              lateReplyRef.current = false;
               // The NPC finished answering a corrected line: Speak comes back.
-              if (awaitingEditReplyRef.current) {
+              if (!late && awaitingEditReplyRef.current) {
                 stopAwaitingEditReply();
                 setSpeakPhase('idle');
               }
               // Gemini finished a turn without ever sending the learner's words: unclear audio.
-              if (awaitingTranscriptRef.current) {
+              if (!late && awaitingTranscriptRef.current) {
                 stopAwaitingTranscript();
                 setSpeakPhase('idle');
                 showSpeechNotice('speechInaudible');
@@ -556,24 +698,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
               }
               setIsNpcPlaying(false);
               setPlayingBubbleId(null);
-              // Flush any audio buffered during an interrupt
-              if (interruptedRef.current && pendingAudioRef.current && sessionRef.current) {
-                const { bytes } = pendingAudioRef.current;
-                interruptedRef.current = false;
-                pendingAudioRef.current = null;
-                // Call note() here — the tracker has just processed the NPC's interrupted turn
-                // (onNpc was called above), so its state is current.
-                sessionRef.current.sendAudio(bytes, nextNote());
-                startAwaitingTranscript();
-              } else if (interruptedRef.current && pendingEditRef.current && sessionRef.current) {
-                // A corrected line saved while the NPC was still replying goes out now.
-                const text = pendingEditRef.current;
-                interruptedRef.current = false;
-                pendingEditRef.current = null;
-                sendEditedLine(text);
-              } else {
-                interruptedRef.current = false;
-              }
+              // Send a line that was held during an interrupt, or saved while the NPC was replying.
+              if (interruptedRef.current) sendHeldLine();
             },
             onClose(closedByApp) {
               stopAwaitingTranscript();
@@ -590,8 +716,9 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
                 setPhase('failed');
               }
             },
-          },
-        );
+        };
+        connectionRef.current = { config, callbacks };
+        session = new LiveSession(tokenData.name, config, callbacks);
       } catch {
         if (!cancelled && attempt === connectAttempt.current) {
           clearTimeout(timer);
@@ -628,7 +755,11 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
 
   // Cleanup on unmount
   useEffect(() => {
+    aliveRef.current = true;
     return () => {
+      aliveRef.current = false;
+      reconnectSessionRef.current?.close();
+      if (heldTimerRef.current) clearTimeout(heldTimerRef.current);
       sharedPlayer.clear();
       sessionRef.current?.close();
       micRef.current?.stop();
@@ -687,6 +818,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
           // Don't call note() here: the tracker hasn't processed the NPC's interrupted turn yet.
           // note() is called in onTurnComplete after the tracker is up to date.
           pendingAudioRef.current = { bytes };
+          startHoldTimer();
         } else {
           sessionRef.current.sendAudio(bytes, nextNote());
           startAwaitingTranscript();
@@ -1017,6 +1149,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
                   setPendingNpcText('');
                   stopNpcAudio();
                   pendingEditRef.current = newText;
+                  startHoldTimer();
                   setSpeakPhase('transcribing');
                 } else {
                   if (isNpcPlaying) stopNpcAudio();
@@ -1143,13 +1276,15 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
         </View>
       </View>
 
-      {dropped && (
+      {drop && (
         <ConnectionDialog
-          title={uiText('restartTitle', settings)}
-          body={uiText('restartBody', settings)}
-          primaryLabel={uiText('restart', settings)}
+          title={uiText(drop.kind === 'restart' ? 'restartTitle' : 'lostTitle', settings)}
+          body={uiText(drop.kind === 'restart' ? 'restartBody' : 'lostBody', settings)}
+          primaryLabel={uiText(drop.kind === 'restart' ? 'restart' : drop.kind === 'resume' ? 'reconnect' : 'reconnecting', settings)}
           cancelLabel={uiText('cancelAndLeave', settings)}
-          onPrimary={onRestart}
+          note={drop.kind === 'resume' && drop.note ? uiText(drop.note, settings) : undefined}
+          busy={drop.kind === 'reconnecting'}
+          onPrimary={drop.kind === 'restart' ? onRestart : () => void reconnect()}
           onCancel={handleClose}
         />
       )}

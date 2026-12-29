@@ -13,7 +13,7 @@ const OPERATOR = {
   city: '10961 Berlin, Germany',
   email: 'annahan94@gmail.com',
 };
-const LAST_UPDATED = '28 December 2026';
+const LAST_UPDATED = '29 December 2026';
 
 type Section = { title: string; paragraphs: string[]; links?: { label: string; url: string }[] };
 
@@ -40,6 +40,7 @@ const SECTIONS: Section[] = [
     paragraphs: [
       'I use Google’s paid service, so Google does not use what you send, or the replies, to improve its products.',
       'Google keeps what you send and the replies for 55 days to detect misuse and to meet legal duties. If something is flagged, authorised Google staff may look at it. Google may also cache it for up to 24 hours to run the service faster.',
+      'So that a dropped conversation can pick up again, Google keeps every conversation, including your voice, for up to 24 hours, whether or not it drops.',
       'Google may process this data outside the EU, including in the United States. Google LLC is certified under the EU-US Data Privacy Framework.',
     ],
     links: [
