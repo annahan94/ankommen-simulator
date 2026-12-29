@@ -24,21 +24,22 @@ export default function VocabList({ vocab, header }: Props) {
     <>
       <ScrollView contentContainerStyle={s.container}>
         {header ? <Text style={s.header}>{header}</Text> : null}
-        {vocab.map((item, i) => (
+        {vocab.map((item, i) => {
+          // Shown and spoken: singular, plus the plural when there is one.
+          const line = item.de && item.plural?.de ? `${item.de} / ${item.plural.de}` : item.de;
+          return (
           <View key={i} style={[s.row, i < vocab.length - 1 && s.rowBorder]}>
             <View style={s.wordBlock}>
-              <Text style={s.de}>
-                {item.de}
-                {item.plural?.de ? ` / ${item.plural.de}` : ''}
-              </Text>
+              <Text style={s.de}>{line}</Text>
               <Text style={s.en}>
                 {item.en}
                 {item.plural?.en ? ` / ${item.plural.en}` : ''}
               </Text>
             </View>
-            {item.de ? <SpeakerButton text={item.de} voice={DEFAULT_TTS_VOICE} onError={handleError} /> : null}
+            {line ? <SpeakerButton text={line} voice={DEFAULT_TTS_VOICE} onError={handleError} /> : null}
           </View>
-        ))}
+          );
+        })}
       </ScrollView>
       {errorMsg && <SpeechNotice message={errorMsg} />}
     </>
