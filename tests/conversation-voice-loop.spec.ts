@@ -774,3 +774,14 @@ test('a lost line already said again during the reconnect: no "Try again"', asyn
   // Checked once: the notice hides itself after 5 seconds, so a retrying check would always pass.
   expect(await page.getByTestId('speech-notice').count()).toBe(0);
 });
+
+test('a Restart dialog with a bookmark stays Restart when going offline', async ({ page }) => {
+  await dropped(page);
+  await refuse(page, 'session not found');
+  await reconnectBtn(page).click();
+  await restartDialog(page);
+  await page.context().setOffline(true);
+  await page.waitForTimeout(500);
+  await restartDialog(page);
+  await expect(reconnectBtn(page)).toHaveCount(0);
+});

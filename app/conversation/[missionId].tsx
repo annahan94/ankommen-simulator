@@ -106,6 +106,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const [rateLimit, setRateLimit] = useState<'retrying' | 'manual' | null>(null);
   const [connectTry, setConnectTry] = useState(0); // bumped by the banner's "Try again"
   const [drop, setDrop] = useState<Drop | null>(null); // the connection was lost mid-conversation
+  const dropRef = useRef(drop); // the dialog as last shown, for listeners set up earlier
+  dropRef.current = drop;
   const [npc, setNpc] = useState<Npc | null>(null);
 
   // Bubble state
@@ -476,7 +478,8 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     if (phase !== 'active') return;
     function offline() {
       if (!droppedAtRef.current) handleDrop();
-      else if (bookmarkRef.current) showDropDialog({ kind: 'resume' }); // was reconnecting quietly
+      // Was reconnecting quietly. A Restart dialog stays: Reconnect can't work from there.
+      else if (bookmarkRef.current && dropRef.current?.kind !== 'restart') showDropDialog({ kind: 'resume' });
     }
     window.addEventListener('offline', offline);
     return () => window.removeEventListener('offline', offline);
