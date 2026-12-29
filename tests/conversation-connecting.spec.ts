@@ -292,6 +292,45 @@ test.describe('conversation — cafe-order-coffee', () => {
   });
 });
 
+test.describe('rate limit on the token (cleanup step 1.2)', () => {
+  const banner = (page: Page) => page.getByTestId('rate-limit-banner');
+
+  async function open(browser: Browser, refusals: number) {
+    const { page, context } = await setup(browser, { grantMic: true });
+    let asked = 0;
+    await page.route('**/api/live-token**', route =>
+      ++asked <= refusals
+        ? route.fulfill({ status: 429, json: {} })
+        : route.fulfill({ json: { name: 'mock-token-rate' } }),
+    );
+    await page.goto('/mission/cafe-order-coffee');
+    await page.getByText('Start conversation').click();
+    return { page, context, asked: () => asked };
+  }
+
+  test('once: a banner, one retry by itself, then the conversation starts', async ({ browser }) => {
+    const { page, context, asked } = await open(browser, 1);
+    await expect(banner(page)).toContainText('Too many requests, retrying…');
+    await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
+    await expect(banner(page)).toHaveCount(0);
+    expect(asked()).toBe(2);
+    await context.close();
+  });
+
+  test('twice: a "Try again" button, which starts the conversation', async ({ browser }) => {
+    const { page, context, asked } = await open(browser, 2);
+    const retry = banner(page).getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible({ timeout: 8000 });
+    await page.waitForTimeout(8000); // past the 10-second connection limit
+    await expect(retry).toBeVisible();
+    await expect(page.getByText('Connection failed')).toHaveCount(0);
+    expect(asked()).toBe(2);
+    await retry.click();
+    await expect(page.getByText(NPC_TURN_1)).toBeVisible({ timeout: 8000 });
+    await context.close();
+  });
+});
+
 test.describe('terms gate (app-level agreement, not the browser permission)', () => {
   test('mic already allowed but terms never agreed → permission screen first', async ({ browser }) => {
     // welcomeComplete set, termsAgreed missing, browser already allows the mic.

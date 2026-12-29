@@ -20,6 +20,8 @@ const UI_TEXT = {
     reconnecting: 'Reconnecting…',
     stillOffline: 'No internet connection yet.',
     rateLimited: 'Too many requests. Wait a moment, then try again.',
+    rateRetrying: 'Too many requests, retrying…',
+    tryAgain: 'Try again',
   },
 } satisfies Partial<Record<LanguageCode, Record<string, string>>>;
 
