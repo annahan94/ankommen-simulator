@@ -47,4 +47,16 @@ test.describe('mission brief — cafe-order-coffee', () => {
     await page.getByTestId('vocab-sheet-overlay').click({ position: { x: 215, y: 150 }, force: true });
     await expect(page.getByTestId('vocab-sheet-overlay')).not.toBeAttached({ timeout: 2000 });
   });
+
+  test('a vocab speaker says what the row shows: singular and plural', async ({ page }) => {
+    const spoken: string[] = [];
+    await page.route('**/api/gemini**', route => {
+      spoken.push(route.request().postData() ?? '');
+      return route.fulfill({ status: 500, json: {} });
+    });
+    await page.getByRole('button', { name: 'Vocabulary' }).click();
+    await expect(page.getByText('der Cappuccino / die Cappuccinos')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('Play pronunciation').first().click();
+    await expect.poll(() => spoken.join()).toContain('der Cappuccino / die Cappuccinos');
+  });
 });
