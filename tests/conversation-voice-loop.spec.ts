@@ -29,6 +29,10 @@ type Fake = {
   noTranscript: boolean; // Gemini replies but never sends the learner's words
   say(text: string, pieces: number): void;
   drop(withError?: boolean): void; // Google closes the connection
+  emit(o: object): void;
+  bookmark: string; // handed out on each new connection; empty for none
+  refuse: string[]; // close reasons for the next connections
+  setups: any[]; // the setup message of every connection
 };
 declare global { interface Window { fake: Fake } }
 
@@ -39,6 +43,7 @@ function installFakes() {
     silentMic: false, noTranscript: false,
     say: () => {},
     drop: () => {},
+    emit: () => {}, bookmark: '', refuse: [], setups: [],
   });
   const RealContext = window.AudioContext;
   window.AudioContext = class extends RealContext {
@@ -65,20 +70,27 @@ function installFakes() {
     answering = false;
     onopen?: () => void;
     onmessage?: (e: { data: string }) => void;
-    onclose?: () => void;
+    onclose?: (e: { code: number; reason: string }) => void;
     onerror?: () => void;
     constructor() {
       fake.say = (t, n) => this.say(t, n);
       fake.drop = (withError) => {
         this.readyState = 3;
         if (withError) this.onerror?.();
-        this.onclose?.();
+        this.onclose?.({ code: 1006, reason: '' });
       };
+      fake.emit = o => this.emit(o);
+      const refusal = fake.refuse.shift();
       setTimeout(() => {
+        if (refusal !== undefined) {
+          this.readyState = 3;
+          this.onclose?.({ code: 1008, reason: refusal });
+          return;
+        }
         this.readyState = 1;
         this.onopen?.();
         this.emit({ setupComplete: {} });
-        setTimeout(() => this.say("Morgen, was darf's sein?", 1), 50);
+        if (fake.bookmark) this.emit({ sessionResumptionUpdate: { newHandle: fake.bookmark, resumable: true } });
       }, 30);
     }
     emit(o: object) { if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(o) }); }
@@ -95,6 +107,11 @@ function installFakes() {
     send(raw: string) {
       if (this.readyState !== 1) return;
       const m = JSON.parse(raw);
+      if (m.setup) {
+        fake.setups.push(m.setup);
+        // A resumed conversation gets no opening line.
+        if (!m.setup.sessionResumption?.handle) setTimeout(() => this.say("Morgen, was darf's sein?", 1), 50);
+      }
       if (m.clientContent) {
         const text = m.clientContent.turns[0].parts[0].text;
         fake.log.push(`${m.clientContent.turnComplete ? 'TURN' : 'NOTE'} ${text}`);
@@ -114,14 +131,14 @@ function installFakes() {
         }, fake.replyDelay);
       }
     }
-    close() { this.readyState = 3; this.onclose?.(); }
+    close() { this.readyState = 3; this.onclose?.({ code: 1000, reason: '' }); }
   }
   window.WebSocket = new Proxy(RealSocket, {
     construct: (T, args) => (String(args[0]).includes('generativelanguage') ? new FakeLive() : new T(...(args as [string]))),
   });
 }
 
-async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: string) => boolean; holdCheck?: Promise<void> } = {}) {
+async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: string) => boolean; holdCheck?: Promise<void>; bookmark?: boolean } = {}) {
   const played: number[] = []; // time of every audio piece handed to the player
   page.on('console', m => { if (m.text().startsWith('[audio] queue')) played.push(Date.now()); });
   await page.route('**/api/live-token**', r => r.fulfill({ json: { name: 'fake' } }));
@@ -142,6 +159,7 @@ async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: 
     return r.fulfill({ json: { status: 'ok', result } });
   });
   await page.addInitScript(installFakes);
+  if (o.bookmark) await page.addInitScript(() => { window.fake.bookmark = 'bookmark-1'; });
   await page.goto('/mission/cafe-order-coffee');
   await page.getByText('Start conversation').click();
   await expect.poll(() => count(page, 'turnComplete')).toBe(1);
@@ -452,4 +470,148 @@ test('Restart begins again, and a late task check ticks nothing', async ({ page 
   answer();
   await page.waitForTimeout(500);
   await expect(page.getByText('Finish', { exact: true })).toHaveCount(0);
+});
+
+// --- Reconnect continues the conversation (cleanup step 1.1b) ---
+
+const reconnectBtn = (page: Page) => dialog(page).getByRole('button', { name: 'Reconnect' });
+const restartDialog = (page: Page) => expect(dialog(page)).toContainText("Conversation can't continue");
+const setups = (page: Page) => page.evaluate(() => window.fake.setups);
+const greetings = async (page: Page) => (await log(page)).filter(x => x.startsWith('TURN Jetzt anfangen')).length;
+const refuse = (page: Page, reason: string, times = 1) => set(page, { refuse: Array(times).fill(reason) });
+
+async function dropped(page: Page, o: Parameters<typeof start>[1] = {}) {
+  await start(page, { ...o, bookmark: true });
+  await drop(page);
+  await expect(dialog(page)).toContainText('Connection lost');
+}
+
+test('Reconnect keeps bubbles and ticks, and uses the same instruction and voice', async ({ page }) => {
+  let prompts = 0;
+  page.on('request', r => { if (r.url().includes('/api/npc-prompt')) prompts++; });
+  await start(page, { bookmark: true, taskDone: true });
+  await exchange(page);
+  await expect(page.getByText('Finish', { exact: true })).toBeVisible();
+  await drop(page);
+  await expect(dialog(page)).toContainText('You can pick up where you left off.');
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByText('Mittel, bitte.')).toBeVisible();
+  await expect(page.getByText('Finish', { exact: true })).toBeVisible();
+  expect(await greetings(page)).toBe(1);
+  expect(prompts).toBe(1);
+  const [first, second] = await setups(page);
+  expect(second.sessionResumption).toEqual({ handle: 'bookmark-1' });
+  expect({ ...second, sessionResumption: {} }).toEqual(first);
+  await exchange(page);
+});
+
+test('an update without a handle does not lose the bookmark', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await page.evaluate(() => window.fake.emit({ sessionResumptionUpdate: { resumable: false } }));
+  await drop(page);
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await setups(page))[1].sessionResumption).toEqual({ handle: 'bookmark-1' });
+});
+
+test('still offline: the dialog stays and says so, then Reconnect works', async ({ page, context }) => {
+  await start(page, { bookmark: true });
+  await context.setOffline(true);
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toContainText('No internet connection yet.');
+  await context.setOffline(false);
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+test('"already connected": it keeps trying until it gets in', async ({ page }) => {
+  await dropped(page);
+  await refuse(page, 'session is already connected to an existing client', 2);
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toContainText('Reconnecting…');
+  await expect(dialog(page).getByText('Cancel and leave')).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0, { timeout: 15000 });
+  expect(await setups(page)).toHaveLength(2); // refused connections never get as far as setup
+});
+
+test('"already connected" for 130 seconds: offers Restart', async ({ page }) => {
+  await dropped(page);
+  await page.clock.install();
+  await refuse(page, 'session is already connected to an existing client', 100);
+  await reconnectBtn(page).click();
+  for (let i = 0; i < 60; i++) await page.clock.runFor(3000);
+  await restartDialog(page);
+});
+
+test('"session not found": offers Restart', async ({ page }) => {
+  await dropped(page);
+  await refuse(page, 'session not found');
+  await reconnectBtn(page).click();
+  await restartDialog(page);
+});
+
+test('rate limit: says so, and never leads to Restart', async ({ page }) => {
+  await dropped(page);
+  let refused = 0;
+  await page.route('**/api/live-token**', r => { refused++; return r.fulfill({ status: 429, json: {} }); });
+  for (let i = 1; i <= 4; i++) {
+    await reconnectBtn(page).click();
+    await expect.poll(() => refused).toBe(i);
+    await expect(dialog(page)).toContainText('Too many requests. Wait a moment, then try again.');
+  }
+  await expect(dialog(page)).toContainText('Connection lost');
+});
+
+test('any other failure: the second one offers Restart', async ({ page }) => {
+  await dropped(page);
+  await refuse(page, 'something else', 2);
+  await reconnectBtn(page).click();
+  await expect(reconnectBtn(page)).toBeVisible();
+  await expect(dialog(page)).toContainText('Connection lost');
+  await reconnectBtn(page).click();
+  await restartDialog(page);
+});
+
+test('a drop older than two hours offers Restart', async ({ page }) => {
+  await page.clock.install();
+  await dropped(page);
+  await page.clock.fastForward('02:01:00');
+  await reconnectBtn(page).click();
+  await restartDialog(page);
+});
+
+test('a drop in the middle of an NPC line leaves Speak working', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page);
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await set(page, { pieces: 1 });
+  await record(page);
+  await expect.poll(() => count(page, 'AUDIO')).toBe(2);
+});
+
+test('a drop just after a line is sent leaves Speak working', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { replyDelay: 2000 });
+  await record(page);
+  await drop(page);
+  await reconnectBtn(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await set(page, { replyDelay: 400 });
+  await record(page);
+  await expect.poll(() => count(page, 'AUDIO')).toBe(2);
+});
+
+test('a held line goes out after 10 seconds even if the reply never ends', async ({ page }) => {
+  await start(page);
+  await set(page, { pieces: 40 }); // a reply of about 16 seconds
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await record(page);
+  expect(await count(page, 'AUDIO')).toBe(1); // held
+  await expect.poll(() => count(page, 'AUDIO'), { timeout: 13000 }).toBe(2);
 });

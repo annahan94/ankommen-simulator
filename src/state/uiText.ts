@@ -14,6 +14,12 @@ const UI_TEXT = {
     restartBody: "You'll need to start again from the beginning.",
     restart: 'Restart',
     cancelAndLeave: 'Cancel and leave',
+    lostTitle: 'Connection lost',
+    lostBody: 'You can pick up where you left off.',
+    reconnect: 'Reconnect',
+    reconnecting: 'Reconnecting…',
+    stillOffline: 'No internet connection yet.',
+    rateLimited: 'Too many requests. Wait a moment, then try again.',
   },
 } satisfies Partial<Record<LanguageCode, Record<string, string>>>;
 

@@ -7,6 +7,7 @@ export interface LiveSessionConfig {
   voiceName: string;
   customVocabulary?: string[];
   languageCodes?: string[]; // speech-recognition codes for the learning language, e.g. ['de-DE']
+  resumeHandle?: string; // a bookmark from an earlier connection: continue that conversation
 }
 
 export interface LiveSessionCallbacks {
@@ -15,7 +16,8 @@ export interface LiveSessionCallbacks {
   onLearnerTranscript?: (text: string) => void;
   onAudioChunk(bytes: Uint8Array): void;
   onTurnComplete?: () => void;
-  onClose(closedByApp: boolean): void;
+  onClose(closedByApp: boolean, reason: string, code?: number): void;
+  onBookmark?: (handle: string) => void;
   onError(err: Error): void;
 }
 
@@ -68,6 +70,8 @@ export class LiveSession {
                 : {}),
             },
             outputAudioTranscription: {},
+            // Asks Google for bookmarks; with a handle, continues from one.
+            sessionResumption: config.resumeHandle ? { handle: config.resumeHandle } : {},
             realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 1000 } },
           },
         }),
@@ -89,6 +93,10 @@ export class LiveSession {
       if (msg.setupComplete) {
         callbacks.onSetupComplete();
       }
+
+      // Some updates carry no handle (e.g. while the NPC is generating): keep the last good one.
+      const handle = (msg.sessionResumptionUpdate as { newHandle?: string } | undefined)?.newHandle;
+      if (handle) callbacks.onBookmark?.(handle);
 
       const sc = msg.serverContent as Record<string, unknown> | undefined;
       if (!sc) return;
@@ -119,7 +127,7 @@ export class LiveSession {
     this.ws.onerror = () => {
       if (!this.closedByApp) callbacks.onError(new Error('WebSocket error'));
     };
-    this.ws.onclose = () => callbacks.onClose(this.closedByApp);
+    this.ws.onclose = (e: CloseEvent) => callbacks.onClose(this.closedByApp, e.reason, e.code);
   }
 
   // Sends a typed learner turn (e.g. a corrected line). A steering note, if given, goes first
