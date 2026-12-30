@@ -155,7 +155,7 @@ async function start(page: Page, o: { taskDone?: boolean; isSlip?: (transcript: 
   await page.route('**/api/live-token**', r => r.fulfill({ json: { name: 'fake' } }));
   await page.route('**/api/npc-prompt**', r => r.fulfill({ json: {
     systemInstruction: 'x', voiceName: 'Bodi', openingLine: "Morgen, was darf's sein?", npcRoleDe: 'der Barista',
-    topics: ['size', 'milk', 'temp', 'here'], register: 'du', challenge: null, challengeText: null, languageReminder: REMINDER,
+    topics: ['size', 'milk', 'temp', 'here'], register: 'du', challenge: null, challengeText: null, languageReminder: REMINDER, cutNote: 'CUT-NOTE heard: {heard}',
   } }));
   await page.route('**/api/gemini**', async r => {
     const body = r.request().postDataJSON();
@@ -871,4 +871,43 @@ test('a cut-off reply whose rest does come back keeps the dash where it was cut'
   await expect.poll(() => connections(page)).toBe(2);
   await page.evaluate(() => window.fake.say(' Klein oder groß?', 1)); // the rest, on the resumed connection
   await expect(page.getByText('Welche Größe darf es sein?\u2014 Klein oder groß?', { exact: true })).toBeVisible();
+});
+
+const cutNotes = async (page: Page) => (await log(page)).filter(x => x.startsWith('NOTE') && x.includes('CUT-NOTE'));
+
+test('after a cut-off reply, the next line tells the NPC what the learner heard, once', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page);
+  await expect.poll(() => connections(page)).toBe(2);
+  await set(page, { pieces: 1 });
+  await record(page);
+  await expect(page.getByText('Welche Milch möchtest du?', { exact: true })).toBeVisible();
+  const notes = await cutNotes(page);
+  expect(notes).toHaveLength(1);
+  expect(notes[0]).toContain('CUT-NOTE heard: Welche Größe darf es sein?'); // without the dash
+  expect(notes[0]).not.toContain('\u2014');
+  await record(page);
+  await expect(page.getByText('Warm oder kalt?', { exact: true })).toBeVisible();
+  expect(await cutNotes(page)).toHaveLength(1); // only the first line after the cut
+});
+
+test('an edit after a cut-off reply sends no note about it', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page);
+  await expect.poll(() => connections(page)).toBe(2);
+  await set(page, { pieces: 1 });
+  await page.getByLabel('Edit line', { exact: true }).click();
+  await page.locator('input, textarea').first().fill('Groß, bitte.');
+  await page.getByLabel('Save edit', { exact: true }).click();
+  await expect(page.getByText('Welche Milch möchtest du?', { exact: true })).toBeVisible();
+  await expect(speakBtn(page)).toBeVisible();
+  await record(page); // nor does the line after it
+  await expect(page.getByText('Warm oder kalt?', { exact: true })).toBeVisible();
+  expect(await cutNotes(page)).toHaveLength(0);
 });

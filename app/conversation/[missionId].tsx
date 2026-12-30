@@ -150,6 +150,9 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const sessionRef = useRef<LiveSession | null>(null);
   const languageReminderRef = useRef('');
   const languageReminderDueRef = useRef(false); // sent with the learner's next recording
+  const cutNoteRef = useRef(''); // note template: tells the NPC what the learner heard of a cut-off reply
+  const cutReplyRef = useRef(false); // the reply now arriving or ending was cut off by a drop
+  const cutLineRef = useRef<string | null>(null); // what the learner saw of it, for their next line
   const npcSaidGoodbyeRef = useRef(false);
   const micRef = useRef<MicRecorder | null>(null);
   const connectAttempt = useRef(0);
@@ -196,7 +199,11 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   function nextNote(): string | undefined {
     const reminder = languageReminderDueRef.current ? languageReminderRef.current : '';
     languageReminderDueRef.current = false;
-    return buildTurnNote(trackerRef.current?.note(), reminder);
+    // Once, after a cut-off reply: if the learner asks what was said, the NPC says it all again.
+    const heard = cutLineRef.current?.replace(/—$/, '').trim();
+    const cut = heard && cutNoteRef.current ? cutNoteRef.current.replace('{heard}', heard) : '';
+    cutLineRef.current = null;
+    return buildTurnNote(trackerRef.current?.note(), [reminder, cut].filter(Boolean).join('\n'));
   }
 
   // A short message above the footer (no speech heard). Hides itself after 5 seconds.
@@ -299,6 +306,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     if (liveReplyRef.current && pendingNpcTextRef.current.trim()) {
       pendingNpcTextRef.current = pendingNpcTextRef.current.trimEnd() + '—';
       setPendingNpcText(pendingNpcTextRef.current);
+      cutReplyRef.current = true;
     }
     // A line sent but not yet answered is lost, spoken or typed. Say so once reconnected.
     if (awaitingTranscriptRef.current || awaitingEditReplyRef.current) lineLostRef.current = true;
@@ -576,6 +584,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
           challenge?: { slot: string; text: string } | null;
           challengeText?: string | null;
           languageReminder?: string;
+          cutNote?: string;
         } = await promptRes.json();
         const voiceParam = promptData.voiceName ? `?voiceName=${encodeURIComponent(promptData.voiceName)}` : '';
         const mintToken = () => fetch(`/api/live-token${voiceParam}`, { method: 'POST' });
@@ -614,6 +623,9 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
         stopAwaitingEditReply();
         missionStateRef.current = createMissionState();
         languageReminderRef.current = promptData.languageReminder ?? '';
+        cutNoteRef.current = promptData.cutNote ?? '';
+        cutReplyRef.current = false;
+        cutLineRef.current = null;
         languageReminderDueRef.current = false;
         npcSaidGoodbyeRef.current = false;
         transcriptRef.current = '';
@@ -773,6 +785,10 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
               // NPC's answer to the edited line replaces it (one bubble per side).
               const replyReplacedByEdit = interruptedRef.current && pendingEditRef.current !== null;
               const finalText = replyReplacedByEdit ? '' : pendingNpcTextRef.current;
+              if (cutReplyRef.current) {
+                cutReplyRef.current = false;
+                cutLineRef.current = finalText.trim() || null; // nothing when an edit replaced it
+              }
               const audioBytes = [...npcAudioBytesRef.current]; // snapshot for this bubble
               pendingNpcTextRef.current = '';
               npcAudioBytesRef.current = []; // reset accumulator for next turn
@@ -1296,6 +1312,9 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
                 learnerTurnCountRef.current += 1;
                 setHintText(null);
                 runEditTurnCheck(transcriptRef.current);
+                // The NPC's replies after the edited line are gone, a cut-off one too: no note about it.
+                cutReplyRef.current = false;
+                cutLineRef.current = null;
                 if (liveReplyRef.current) {
                   // NPC still replying: stop its voice and send once its turn ends, as Speak does.
                   // Its reply was to the misheard line, so it is thrown away when it ends.
