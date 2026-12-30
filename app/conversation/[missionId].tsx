@@ -295,6 +295,11 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   function handleDrop() {
     if (droppedAtRef.current) return; // already disconnected
     droppedAtRef.current = Date.now();
+    // An NPC reply cut off mid-sentence ends in a dash, so the learner sees that words are missing.
+    if (liveReplyRef.current && pendingNpcTextRef.current.trim()) {
+      pendingNpcTextRef.current = pendingNpcTextRef.current.trimEnd() + '—';
+      setPendingNpcText(pendingNpcTextRef.current);
+    }
     // A line sent but not yet answered is lost, spoken or typed. Say so once reconnected.
     if (awaitingTranscriptRef.current || awaitingEditReplyRef.current) lineLostRef.current = true;
     // A cut-off reply, or a learner waiting for one, can't wait for the next tap.
