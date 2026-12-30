@@ -373,6 +373,13 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     }, HELD_LINE_TIMEOUT_MS);
   }
 
+  // A reply cut off by a drop whose rest never came back has nothing to end it, so the NPC's next
+  // reply would be added onto it. Ends it as it stands, as if Google had.
+  function endCutReply() {
+    if (liveReplyRef.current || npcAudioBytesRef.current.length === 0) return;
+    connectionRef.current?.callbacks.onTurnComplete?.();
+  }
+
   // One try at continuing the conversation from the last bookmark.
   async function resumeSession(): Promise<ReconnectResult> {
     const connection = connectionRef.current!;
@@ -903,6 +910,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
       if (micRef.current) return; // microphone still starting: ignore extra taps
       setSpeechNotice(null);
       setEditingBubbleId(null); // speaking again cancels an open edit
+      endCutReply();
       // Block incoming audio only while a live reply is arriving. A replay has no turnComplete,
       // so treating it as an interrupt would hold every later recording forever.
       if (liveReplyRef.current) interruptedRef.current = true;
@@ -1295,6 +1303,10 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
                   setSpeakPhase('transcribing');
                 } else {
                   if (isNpcPlaying) stopNpcAudio();
+                  // A reply cut off by a drop was to the misheard line too: throw it away.
+                  pendingNpcTextRef.current = '';
+                  npcAudioBytesRef.current = [];
+                  setPendingNpcText('');
                   sendEditedLine(newText);
                 }
               }

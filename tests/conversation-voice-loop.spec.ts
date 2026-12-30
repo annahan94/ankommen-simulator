@@ -833,3 +833,31 @@ test('after resuming mid-reply, a held line goes out once the rest of the reply 
   // The resumed connection sends none of the cut-off reply (as Google after about 8 s away).
   await expect.poll(() => count(page, 'AUDIO'), { timeout: 4000 }).toBe(2);
 });
+
+test('a cut-off reply whose rest never comes stays its own bubble when the learner speaks', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page); // cut off; the resumed connection sends none of the rest
+  await expect.poll(() => connections(page)).toBe(2);
+  await set(page, { pieces: 1 });
+  await record(page);
+  await expect(page.getByText('Welche Milch möchtest du?', { exact: true })).toBeVisible();
+  await expect(page.getByText('Welche Größe darf es sein?', { exact: true })).toBeVisible();
+});
+
+test('a cut-off reply whose rest never comes is thrown away when the learner edits their line', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page);
+  await expect.poll(() => connections(page)).toBe(2);
+  await set(page, { pieces: 1 });
+  await page.getByLabel('Edit line', { exact: true }).click();
+  await page.locator('input, textarea').first().fill('Groß, bitte.');
+  await page.getByLabel('Save edit', { exact: true }).click();
+  await expect(page.getByText('Welche Milch möchtest du?', { exact: true })).toBeVisible();
+  await expect(page.getByText('Welche Größe darf es sein?')).toHaveCount(0);
+});
