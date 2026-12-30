@@ -343,7 +343,7 @@ function handleRatingLog(body: Record<string, string>, res: VercelResponse): voi
 // before it reaches Google. Real sizes (Dec 2026, 12 missions): vocab 339 characters, a vocab line
 // 44, open tasks 184.
 const MAX_TTS_CHARS = 500;
-const MAX_TRANSCRIPT_CHARS = 10000; // grows with the conversation
+const MAX_TRANSCRIPT_CHARS = 50000; // grows with the conversation: room for a very long one
 const MAX_FIELD_CHARS = 2000;
 
 function sizeProblem(body: Record<string, unknown>): string | null {
