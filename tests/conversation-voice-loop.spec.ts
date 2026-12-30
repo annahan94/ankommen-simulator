@@ -802,3 +802,19 @@ test('a late close from the old connection leaves the line sent on the new one a
   await page.evaluate(() => window.fake.lateClose());
   await expect(page.getByTestId('speech-notice')).toContainText('Try again');
 });
+
+test('a recording held for the reconnect keeps Speak spinning until it is sent', async ({ page }) => {
+  await start(page, { bookmark: true });
+  let release!: () => void;
+  const held = new Promise<void>(r => { release = r; });
+  await page.route('**/api/live-token**', async r => { await held; return r.fulfill({ json: { name: 'fake' } }); });
+  await speakBtn(page).click();
+  await sendBtn(page).waitFor();
+  await page.waitForTimeout(350);
+  await page.evaluate(() => window.fake.die());
+  await sendBtn(page).click(); // held: the reconnect waits for its token
+  await page.waitForTimeout(300);
+  expect(await speakBtn(page).count()).toBe(0); // the spinner, not a Speak that would replace the line
+  release();
+  await expect.poll(() => count(page, 'AUDIO')).toBe(1);
+});

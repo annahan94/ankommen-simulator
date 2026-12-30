@@ -919,6 +919,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
           // Disconnected: hold the recording; it goes out once the connection is back.
           handleDrop();
           pendingAudioRef.current = { bytes };
+          setSpeakPhase('transcribing'); // again: handleDrop stops the spinner of a lost line
           void reconnect(true);
         } else if (interruptedRef.current) {
           // NPC turn not finished yet — hold bytes until turnComplete.
