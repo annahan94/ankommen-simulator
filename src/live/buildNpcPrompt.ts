@@ -10,6 +10,7 @@ export const CHALLENGE_PROBABILITY = 0.7;
 type BuiltPrompt = {
   systemInstruction: string;
   languageReminder: string;
+  cutNote: string; // sent with the learner's next line after a reply is cut off; {heard} is replaced
   openingLine: string;
   npc: Npc;
   topics: string[];
@@ -113,6 +114,7 @@ export function buildNpcPrompt(
   const separatorIdx = raw.lastIndexOf('\n---\n');
   const templateText = separatorIdx >= 0 ? raw.slice(0, separatorIdx) : raw;
   const languageReminder = separatorIdx >= 0 ? raw.slice(separatorIdx + 5).trim() : '';
+  const cutNote = fs.readFileSync(path.join(__dirname, '..', 'prompts', `cut-note.${lang}.txt`), 'utf-8').trim();
 
   const cityName = city.name.de ?? city.name.en ?? cityId;
   const tasksLearning = mission.tasks.map(t => t.text.de ?? t.text.en ?? '').join('; ');
@@ -168,6 +170,7 @@ export function buildNpcPrompt(
   return {
     systemInstruction: prompt,
     languageReminder,
+    cutNote,
     openingLine: mission.openingLine,
     npc,
     topics,
