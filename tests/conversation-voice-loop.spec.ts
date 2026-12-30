@@ -844,7 +844,7 @@ test('a cut-off reply whose rest never comes stays its own bubble when the learn
   await set(page, { pieces: 1 });
   await record(page);
   await expect(page.getByText('Welche Milch möchtest du?', { exact: true })).toBeVisible();
-  await expect(page.getByText('Welche Größe darf es sein?', { exact: true })).toBeVisible();
+  await expect(page.getByText('Welche Größe darf es sein?—', { exact: true })).toBeVisible(); // the dash marks the cut
 });
 
 test('a cut-off reply whose rest never comes is thrown away when the learner edits their line', async ({ page }) => {
@@ -860,4 +860,15 @@ test('a cut-off reply whose rest never comes is thrown away when the learner edi
   await page.getByLabel('Save edit', { exact: true }).click();
   await expect(page.getByText('Welche Milch möchtest du?', { exact: true })).toBeVisible();
   await expect(page.getByText('Welche Größe darf es sein?')).toHaveCount(0);
+});
+
+test('a cut-off reply whose rest does come back keeps the dash where it was cut', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  await drop(page);
+  await expect.poll(() => connections(page)).toBe(2);
+  await page.evaluate(() => window.fake.say(' Klein oder groß?', 1)); // the rest, on the resumed connection
+  await expect(page.getByText('Welche Größe darf es sein?\u2014 Klein oder groß?', { exact: true })).toBeVisible();
 });
