@@ -293,13 +293,17 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     droppedAtRef.current = Date.now();
     // A line sent but not yet answered is lost, spoken or typed. Say so once reconnected.
     if (awaitingTranscriptRef.current || awaitingEditReplyRef.current) lineLostRef.current = true;
+    // A cut-off reply, or a learner waiting for one, can't wait for the next tap.
+    const waiting = liveReplyRef.current || awaitingTranscriptRef.current || awaitingEditReplyRef.current;
+    // Nothing more comes from this connection, so stop waiting for it here.
+    stopAwaitingTranscript();
+    stopAwaitingEditReply();
+    setSpeakPhase(p => (p === 'transcribing' ? 'idle' : p));
     sessionRef.current?.close();
     sessionRef.current = null;
     stopHoldTimer();
     if (navigator.onLine && bookmarkRef.current) {
-      // A cut-off reply, or a learner waiting for one, can't wait for the next tap.
-      if (liveReplyRef.current || awaitingTranscriptRef.current || awaitingEditReplyRef.current
-        || pendingAudioRef.current || pendingEditRef.current) void reconnect(true);
+      if (waiting || pendingAudioRef.current || pendingEditRef.current) void reconnect(true);
       return;
     }
     // A held line is gone: the learner says it again.
@@ -797,16 +801,13 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
               if (interruptedRef.current) sendHeldLine();
             },
             onClose(closedByApp) {
-              // First: handleDrop reads what the learner is still waiting for.
+              // The app closes a connection itself before replacing it, and that close event can
+              // arrive long after the next one is up. It must not touch what is waiting there.
               if (!closedByApp && handedOff) handleDrop();
-              stopAwaitingTranscript();
-              stopAwaitingEditReply();
-              setSpeakPhase(p => (p === 'transcribing' ? 'idle' : p));
             },
             onError() {
               if (handedOff) {
                 handleDrop(); // mid-conversation: the dialog, not the "Connection failed" screen
-                stopAwaitingTranscript();
               } else if (!cancelled && attempt === connectAttempt.current) {
                 clearTimeout(timer);
                 setPhase('failed');
