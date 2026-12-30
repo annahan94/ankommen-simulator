@@ -818,3 +818,18 @@ test('a recording held for the reconnect keeps Speak spinning until it is sent',
   release();
   await expect.poll(() => count(page, 'AUDIO')).toBe(1);
 });
+
+test('after resuming mid-reply, a held line goes out once the rest of the reply fails to come', async ({ page }) => {
+  await start(page, { bookmark: true });
+  await set(page, { pieces: 8 });
+  await record(page);
+  await expect(page.getByText('Welche Größe darf es sein?')).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>(r => { release = r; });
+  await page.route('**/api/live-token**', async r => { await held; return r.fulfill({ json: { name: 'fake' } }); });
+  await drop(page); // the reply is cut off; the reconnect waits for its token
+  await record(page); // the learner speaks during the reconnect: the line is held
+  release();
+  // The resumed connection sends none of the cut-off reply (as Google after about 8 s away).
+  await expect.poll(() => count(page, 'AUDIO'), { timeout: 4000 }).toBe(2);
+});

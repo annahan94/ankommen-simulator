@@ -32,6 +32,9 @@ type SpeechNoticeKey = 'speechSilent' | 'speechTooShort' | 'speechInaudible';
 const TRANSCRIPT_TIMEOUT_MS = 10000;
 // A line held until the NPC's reply ends goes out after this long anyway.
 const HELD_LINE_TIMEOUT_MS = 10000;
+// After resuming, how long to wait for the rest of a cut-off reply to start. After about 8 s away,
+// Google resends nothing of it, not even its end (tested 30 Dec 2026).
+const REST_WAIT_MS = 2000;
 const BOOKMARK_LIFETIME_MS = 2 * 60 * 60 * 1000;
 const BUSY_RETRY_MS = 3000;
 const BUSY_GIVE_UP_MS = 130000; // Google can count the old connection as open for two minutes
@@ -172,6 +175,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   const aliveRef = useRef(true);
   const heldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lateReplyRef = useRef(false); // a held line went out before the reply ahead of it ended
+  const restTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null); // see REST_WAIT_MS
 
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const missionStateRef = useRef<MissionState>(createMissionState());
@@ -302,6 +306,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     sessionRef.current?.close();
     sessionRef.current = null;
     stopHoldTimer();
+    stopRestWait();
     if (navigator.onLine && bookmarkRef.current) {
       if (waiting || pendingAudioRef.current || pendingEditRef.current) void reconnect(true);
       return;
@@ -321,6 +326,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
     stopAwaitingTranscript();
     stopAwaitingEditReply();
     stopHoldTimer();
+    stopRestWait();
     liveReplyRef.current = false;
     interruptedRef.current = false;
     mutedRef.current = false;
@@ -334,6 +340,11 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
   function stopHoldTimer() {
     if (heldTimerRef.current) clearTimeout(heldTimerRef.current);
     heldTimerRef.current = null;
+  }
+
+  function stopRestWait() {
+    if (restTimerRef.current) clearTimeout(restTimerRef.current);
+    restTimerRef.current = null;
   }
 
   // Sends the line that was waiting for the NPC's reply to end.
@@ -467,6 +478,11 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
         // The rest of a cut-off reply is on its way: send after it, as after an interrupt.
         interruptedRef.current = true;
         startHoldTimer();
+        // If none of it comes, end the cut-off reply as it stands, which sends the held line.
+        restTimerRef.current = setTimeout(() => {
+          restTimerRef.current = null;
+          connectionRef.current?.callbacks.onTurnComplete?.();
+        }, REST_WAIT_MS);
       } else {
         sendHeldLine();
       }
@@ -655,6 +671,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
             },
             onAudioChunk(bytes) {
               if (cancelled && !handedOff) return;
+              stopRestWait(); // the rest of a cut-off reply is coming
               liveReplyRef.current = true;
               // Drop NPC audio while we're waiting for turnComplete after an interrupt
               if (interruptedRef.current) return;
@@ -723,6 +740,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
             },
             onTurnComplete() {
               if (cancelled && !handedOff) return;
+              stopRestWait();
               // The end of a reply that a held line stopped waiting for says nothing about that line.
               const late = lateReplyRef.current;
               lateReplyRef.current = false;
@@ -857,6 +875,7 @@ function Conversation({ isRestart, onRestart }: { isRestart: boolean; onRestart:
       aliveRef.current = false;
       reconnectSessionRef.current?.close();
       if (heldTimerRef.current) clearTimeout(heldTimerRef.current);
+      if (restTimerRef.current) clearTimeout(restTimerRef.current);
       sharedPlayer.clear();
       sessionRef.current?.close();
       micRef.current?.stop();
